@@ -40,7 +40,8 @@ async function wholePage(box, id, at, on) {
     ok: true,
     async look() {
       const r = await js(`const ad = p.classList.contains('ad-showing'), b = ad && [...document.querySelectorAll('.ytp-skip-ad-button, .ytp-ad-skip-button-modern, .ytp-ad-skip-button')].find(x => x.offsetWidth > 0), q = b && b.getBoundingClientRect();
-        return { t: p.getCurrentTime(), d: p.getDuration(), s: p.getPlayerState(), ad, skip: q ? { x: q.x + q.width / 2, y: q.y + q.height / 2 } : null, captions: p.isSubtitlesOn ? p.isSubtitlesOn() : false };`) || { t: 0, d: 0 };
+        return { t: p.getCurrentTime(), d: p.getDuration(), s: p.getPlayerState(), ad, skip: q ? { x: q.x + q.width / 2, y: q.y + q.height / 2 } : null, captions: p.isSubtitlesOn ? p.isSubtitlesOn() : false, no: (x => x && x.status !== 'OK' ? x.reason || x.status : '')((p.getPlayerResponse ? p.getPlayerResponse() : window.ytInitialPlayerResponse)?.playabilityStatus) };`) || { t: 0, d: 0 };
+      if (r.no) { on.error(-1, r.no); return null; }
       if (r.s !== was) { was = r.s; on.state({ 0: 'ended', 1: 'playing', 2: 'paused', 3: 'loading' }[r.s] || ''); }
       return r;
     },
@@ -140,10 +141,11 @@ export default function player(video) {
     let whole = false;
     const on = {
       state(n) { if (mine !== run || !n) return; const old = state; state = n; if (n === 'playing' && old !== 'playing') { cancel(); wake(); } if (n === 'paused') { el.classList.add('awake'); remember(); } if (n === 'ended' && old !== 'ended' && !ad) finished(); draw(); },
-      error(code) {
-        if (mine !== run) return;
+      error(code, why) {
+        if (mine !== run || msg.classList.contains('on')) return;
+        console.info('player error', code, why || '');
         if (code === 100) problem('This video is gone or private.', false);
-        else if (whole) problem("YouTube wouldn't play this video.", true);
+        else if (whole) { clearInterval(poll); problem(why ? `YouTube won't play this: ${why.replace(/[.\s]*$/, '.')}` : "YouTube wouldn't play this video.", true); };
         else { whole = true; p?.end(); p = null; box.replaceChildren(); begin(wholePage); }
       },
     };

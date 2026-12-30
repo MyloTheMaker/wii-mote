@@ -13,7 +13,7 @@ const extra = ['--user-data-dir=' + path.join(os.tmpdir(), 'wm' + Date.now()), .
 const app = await _electron.launch(exe ? { executablePath: exe, args: extra } : { args: ['.', ...extra] });
 const page = await app.firstWindow();
 const bad = [];
-page.on('pageerror', e => bad.push(e.message)); page.on('console', m => m.type() === 'error' && console.log('console:', m.text()));
+page.on('pageerror', e => bad.push(e.message)); page.on('console', m => (m.type() === 'error' || m.text().startsWith('player')) && console.log('console:', m.text()));
 await app.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows()[0]; w.setFullScreen(false); w.setContentSize(1280, 720); });
 if (!live) {
   await app.evaluate(({ ipcMain }) => {
@@ -68,6 +68,15 @@ const where = () => page.evaluate(() => document.querySelector('.line span')?.te
 const plays = await until(async () => parseInt((await where()).split(':')[1]) > 1, live ? 40000 : 6000);
 if (live) { console.log('playing for real:', plays, await where(), await page.evaluate(() => (document.querySelector('.note.over.on')?.innerText || '') + ' ' + (document.querySelector('webview')?.src || document.querySelector('iframe')?.src || ''))); }
 else check('plays', plays);
+if (live) for (const id of ['aqz-KE-bpKQ', 'jNQXAC9IVRw']) { // two that surely may be embedded: what does YouTube's player itself say?
+  console.log('embed', id, await app.evaluate(async ({ BrowserWindow }, id) => {
+    const w = BrowserWindow.getAllWindows()[0].webContents;
+    await w.executeJavaScript(`document.querySelectorAll('iframe,webview').forEach(e => e.remove()); { const f = document.createElement('iframe'); f.src = 'https://www.youtube.com/embed/${id}?autoplay=1&mute=1'; f.allow = 'autoplay'; f.style = 'position:fixed;inset:0;width:100%;height:100%'; document.body.append(f); } 0`);
+    await new Promise(r => setTimeout(r, 12000));
+    const f = w.mainFrame.framesInSubtree.find(x => x.url.includes('/embed/'));
+    return f ? await f.executeJavaScript(`JSON.stringify({ t: document.querySelector('video')?.currentTime, error: document.querySelector('.ytp-error')?.innerText, status: document.getElementById('movie_player')?.getPlayerResponse?.()?.playabilityStatus?.reason })`) : 'no frame';
+  }, id));
+}
 await shot('08-player');
 if (!live) {
   await press('right', 'right', 'right'); await wait(700); console.log('after three hops', await where()); check('skips 30 seconds', /^0:3\d/.test(await where()));

@@ -90,11 +90,13 @@ answer('player', async what => {
   try { return await f.executeJavaScript(inPlayer[what]); } catch { return null; }
 });
 /** A mouse click inside our own window: how the remote presses YouTube's "Skip" button. */
-answer('click', ({ x, y }) => {
-  const z = win.webContents.getZoomFactor(), at = { x: Math.round(x * z), y: Math.round(y * z), button: 'left', clickCount: 1 };
-  win.webContents.sendInputEvent({ type: 'mouseMove', x: at.x, y: at.y });
-  win.webContents.sendInputEvent({ type: 'mouseDown', ...at });
-  win.webContents.sendInputEvent({ type: 'mouseUp', ...at });
+answer('click', async ({ x, y }) => {
+  // sendInputEvent doesn't reach into pages from another site; the debugger's mouse does.
+  const w = win.webContents, z = w.getZoomFactor(), at = { x: Math.round(x * z), y: Math.round(y * z), clickCount: 1 };
+  const mine = !w.debugger.isAttached();
+  if (mine) w.debugger.attach();
+  try { for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await w.debugger.sendCommand('Input.dispatchMouseEvent', { type, ...at, button: type === 'mouseMoved' ? 'none' : 'left' }); }
+  finally { if (mine) w.debugger.detach(); }
 });
 
 // ---- pairing, in a process of its own

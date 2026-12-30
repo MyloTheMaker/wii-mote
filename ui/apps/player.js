@@ -145,7 +145,7 @@ export default function player(video) {
         if (mine !== run || msg.classList.contains('on')) return;
         console.info('player error', code, why || '');
         if (code === 100) problem('This video is gone or private.', false);
-        else if (whole) { clearInterval(poll); problem(why ? `YouTube won't play this: ${why.replace(/[.\s]*$/, '.')}` : "YouTube wouldn't play this video.", true); };
+        else if (whole) { clearInterval(poll); problem(why ? `YouTube won't play this: ${why.replace(/[.\s]*$/, '.')}` : "YouTube wouldn't play this video.", true); }
         else { whole = true; p?.end(); p = null; box.replaceChildren(); begin(wholePage); }
       },
     };

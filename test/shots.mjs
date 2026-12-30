@@ -1,0 +1,85 @@
+/**
+ * Runs the app and walks through it with button presses, saving a picture of every screen.
+ *   node test/shots.mjs <folder> [--live] [path to the .exe]
+ * Without --live, YouTube is played by stand-ins. With it, the real one is asked.
+ */
+import { _electron } from 'playwright-core';
+import { mkdirSync } from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+const args = process.argv.slice(2), live = args.includes('--live'), [out, exe] = args.filter(a => !a.startsWith('--'));
+mkdirSync(out, { recursive: true });
+const extra = ['--user-data-dir=' + path.join(os.tmpdir(), 'wm' + Date.now()), ...(process.platform === 'linux' ? ['--no-sandbox'] : [])];
+const app = await _electron.launch(exe ? { executablePath: exe, args: extra } : { args: ['.', ...extra] });
+const page = await app.firstWindow();
+const bad = [];
+page.on('pageerror', e => bad.push(e.message)); page.on('console', m => m.type() === 'error' && console.log('console:', m.text()));
+await app.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows()[0]; w.setFullScreen(false); w.setContentSize(1280, 720); });
+if (!live) {
+  await app.evaluate(({ ipcMain }) => {
+    const T = ['Building a treehouse with only hand tools', 'The quietest room in the world', 'Speedrunning a game nobody finished', 'Four hours of rain on a tin roof', 'Why old arcades smelled like that', 'I restored a 1980s synthesizer', 'Every bridge in one city, ranked by how much I like walking over it on a cold morning', 'Tiny kitchen, big soup'];
+    const items = Array.from({ length: 24 }, (_, i) => ({ kind: 'video', id: 'fake' + String(i).padStart(7, '0'), title: T[i % 8], channel: ['Workshop Nine', 'Field Notes', 'Late Pixel'][i % 3], channelId: 'UC' + i % 3, len: ['12:04', '8:31', '1:02:19'][i % 3], live: i === 5, info: '124K views · 3 days ago', face: '' }));
+    ipcMain.removeHandler('yt');
+    ipcMain.handle('yt', (e, { what }) => what === 'suggest' ? ['lofi beats', 'lofi radio', 'lofi rain'] : { items: what === 'more' ? [] : items, more: '', title: 'Workshop Nine', about: null });
+  });
+  await page.route(/ytimg/, r => { const n = +/fake0*(\d+)/.exec(r.request().url())[1]; r.fulfill({ contentType: 'image/svg+xml', body: `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360"><rect width="640" height="360" fill="hsl(${n * 47} 45% 45%)"/><circle cx="${120 + n * 20}" cy="180" r="110" fill="hsl(${n * 47 + 40} 60% 65%)"/></svg>` }); });
+  await page.route(/iframe_api/, r => r.fulfill({ contentType: 'text/javascript', body: `
+    window.YT = { Player: class { constructor(e, o) { this.t = o.playerVars.start || 0; this.s = 1; const f = document.createElement('div'); f.style.background = 'linear-gradient(120deg,#355,#a75)'; e.replaceWith(f); this.f = f; window.fakePlayer = this; this.o = o;
+      setTimeout(() => { if (o.videoId.endsWith('3')) o.events.onError({ data: 100 }); else { o.events.onReady(); this.say(1); } }, 50); setInterval(() => { if (this.s === 1) this.t += .1; }, 100); }
+      say(s) { this.s = s; this.o.events.onStateChange({ data: s }); } getCurrentTime() { return this.t; } getDuration() { return 724; } playVideo() { this.say(1); } pauseVideo() { this.say(2); } seekTo(t) { this.t = t; } setVolume() {} unMute() {} setPlaybackRate() {} destroy() { this.f.remove(); } } };
+    window.onYouTubeIframeAPIReady();` }));
+}
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const send = (what, data) => app.evaluate(({ BrowserWindow }, [w, d]) => BrowserWindow.getAllWindows()[0].webContents.send(w, d), [what, data]);
+const press = async (...l) => { for (const b of l) { await send('pad', { b, down: true }); await wait(30); await send('pad', { b, down: false }); await wait(130); } };
+const shot = async n => { await wait(500); await page.screenshot({ path: path.join(out, n + '.png') }); };
+const on = () => page.evaluate(() => document.querySelector('[data-f].on')?.innerText.split('\n').filter(Boolean).slice(0, 3).join(' | ') || '');
+const check = (what, ok) => { console.log((ok ? 'ok   ' : 'BAD  ') + what); if (!ok) bad.push(what); };
+const until = async (f, ms = 20000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await f()) return true; await wait(250); } return false; };
+const cards = () => page.locator('.grid:visible .card').count();
+
+await wait(1000);
+await shot('01-hub');
+check('starts on YouTube', await on() === 'YouTube');
+await press('right'); await press('a'); await wait(300); await shot('02-remote'); await press('b');
+if (exe) { // really ask Windows about its Bluetooth
+  const r = await page.evaluate(() => hub.ask('pair')); console.log('pairing says', JSON.stringify(r)); check('pairing runs without crashing', !r.error);
+  const s = await page.evaluate(() => hub.ask('remotes')); console.log('controllers', JSON.stringify(s)); check('controllers can be read', !s.problem);
+}
+await send('remotes', { remotes: [{ slot: 0, battery: 82, gyro: false }], problem: '' });
+await press('left', 'a');
+check('videos show up', await until(async () => await cards() > 7)); await wait(1500);
+await shot('03-youtube');
+if (live) console.log((await page.locator('.card').allInnerTexts()).slice(0, 5).map(t => t.replace(/\n+/g, ' | ')).join('\n'));
+await press('right', 'down'); await shot('04-youtube-down');
+if (!live) {
+  await press('1');
+  for (let i = 0; i < 20; i++) await send('motion', { gyro: false, turn: [0, 0], tilt: [0, 0] });
+  for (let i = 0; i < 60; i++) { await send('motion', { gyro: false, turn: [0, 0], tilt: [12, 4] }); await wait(8); }
+  await shot('05-tilt'); check('the pointer shows', await page.evaluate(() => !document.querySelector('#pointer').hidden)); await press('1');
+}
+await press('2');
+if (live) await page.keyboard.type('nasa', { delay: 60 }); else await press('a', 'right', 'a', 'down', 'a');
+await wait(1500); await shot('06-search'); console.log('typed', await page.locator('.field').innerText());
+check('suggestions', await page.locator('.tip').count() > 1);
+await press('plus'); check('results', await until(async () => await page.locator('.scroll:visible .card').count() > 7)); await wait(1500); await shot('07-results');
+if (live) await page.locator('.scroll:visible .card:not(.chan)').first().evaluate(e => { e.scrollIntoView(); e.click(); }); else await press('a');
+const where = () => page.evaluate(() => document.querySelector('.line span')?.textContent || '');
+const plays = await until(async () => parseInt((await where()).split(':')[1]) > 1, live ? 40000 : 6000);
+if (live) { console.log('playing for real:', plays, await where(), await page.evaluate(() => (document.querySelector('.note.over.on')?.innerText || '') + ' ' + (document.querySelector('webview')?.src || document.querySelector('iframe')?.src || ''))); }
+else check('plays', plays);
+await shot('08-player');
+if (!live) {
+  await press('right', 'right', 'right'); await wait(700); console.log('after three hops', await where()); check('skips 30 seconds', /^0:3\d/.test(await where()));
+  await press('up'); check('buttons open', await on() === 'Pause'); await shot('09-player-buttons');
+  await press('down'); check('next videos below', /ago/.test(await on())); await press('b'); await press('a'); await shot('10-paused'); await press('a');
+  await page.evaluate(() => fakePlayer.say(0)); await wait(400); await shot('11-next'); check('offers the next one', await page.locator('.later').isVisible());
+  await press('a'); await wait(600); check('plays the next one', await page.locator('.later').isHidden());
+  await wait(500); await press('right', 'right', 'right', 'right'); await wait(900);
+  await press('b'); check('back to results', await page.locator('.scroll:visible h1').innerText() !== '');
+  await press('right', 'right', 'right', 'a'); await wait(500); await shot('12-gone'); check('says when a video is gone', await page.locator('.note.over.on').isVisible()); await press('a');
+  await press('home'); await wait(700); await shot('13-hub-again'); check('hub offers to keep watching', await page.locator('.recent .card').count() > 0);
+  await press('right', 'down', 'a'); await press('down', 'a'); await wait(300); await shot('14-settings-dark'); await press('b'); await shot('15-hub-dark');
+}
+await app.close();
+if (bad.length) { console.log('PROBLEMS\n' + bad.join('\n')); process.exit(1); }

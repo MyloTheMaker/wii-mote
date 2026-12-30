@@ -1,0 +1,35 @@
+name: Windows app
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: exe
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm test
+      - name: Build
+        env: { CSC_IDENTITY_AUTO_DISCOVERY: "false" }
+        run: |
+          npm version --no-git-tag-version --allow-same-version "1.0.$GITHUB_RUN_NUMBER"
+          npm run dist
+      - name: Walk through the built app with stand-in videos
+        run: node test/shots.mjs shots/fake "dist/win-unpacked/Wii-mote.exe"
+      # YouTube sometimes turns away machines in data centres, so this one only informs.
+      - name: Try it with the real YouTube
+        continue-on-error: true
+        run: node test/shots.mjs shots/live --live "dist/win-unpacked/Wii-mote.exe"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shots, path: shots }
+      - name: Publish
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release create "v1.0.$GITHUB_RUN_NUMBER" dist/Wii-mote.exe dist/Wii-mote-Setup.exe --target "$GITHUB_SHA" --title "Wii-mote 1.0.$GITHUB_RUN_NUMBER" --notes "**Wii-mote.exe** runs without installing. **Wii-mote-Setup.exe** installs it with a Start menu entry. Windows may warn about an unknown publisher, because the app isn't signed - More info, then Run anyway."

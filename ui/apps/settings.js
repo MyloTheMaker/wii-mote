@@ -1,0 +1,22 @@
+import { S, h, pick, save, look, toast, now } from '../core.js';
+
+export default function settings() {
+  const o = S.settings;
+  const row = (name, said, act) => { const e = pick('button.row', () => { act(); e.lastChild.textContent = said(); save(); }, h('span', name), h('em', said())); e.said = said; return e; };
+  const flip = k => () => { o[k] = !o[k]; };
+  const SPEED = [[.7, 'Slow'], [1, 'Normal'], [1.5, 'Fast']];
+  let sure = false;
+  const full = row('Full screen', () => o.fullscreen ? 'On' : 'Off', () => { o.fullscreen = !o.fullscreen; hub.ask('fullscreen', o.fullscreen); });
+  const version = h('p.quiet');
+  hub.ask('version').then(v => { version.textContent = 'Wii-mote ' + v; });
+  hub.on('window', w => { o.fullscreen = w.fullscreen; full.lastChild.textContent = full.said(); if (now()?.el === el) save(); });
+  const el = h('div.panel.scroll', h('h1', 'Settings'), h('div.rows',
+    full,
+    row('Look', () => o.night ? 'Dark' : 'Light', () => { o.night = !o.night; look(); }),
+    row('Play the next video by itself', () => o.autoplay ? 'On' : 'Off', flip('autoplay')),
+    row('Tilt moves', () => o.style === 'pointer' ? 'A pointer' : 'Step by step', () => { o.style = o.style === 'pointer' ? 'steps' : 'pointer'; }),
+    row('Tilt speed', () => (SPEED.find(s => s[0] === o.speed) || SPEED[1])[1], () => { o.speed = SPEED[(SPEED.findIndex(s => s[0] === o.speed) + 1) % 3][0]; }),
+    row('Tilt up and down', () => o.flip ? 'Reversed' : 'Normal', flip('flip')),
+    row('Clear watch and search history', () => sure ? 'Press again to clear' : S.history.length || S.searches.length ? '' : 'Empty', () => { if (sure) { S.history = []; S.searches = []; toast('History cleared'); } sure = !sure && !!(S.history.length || S.searches.length); })), version);
+  return { el };
+}

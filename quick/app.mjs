@@ -1,0 +1,1 @@
+const id = '1588198446148485234'; for (const u of [`/applications/${id}/rpc`, `/oauth2/applications/${id}/rpc`]) { const r = await fetch('https://discord.com/api/v10' + u), d = await r.json().catch(() => ({})); console.log('DC', u, r.status, JSON.stringify({ name: d.name, description: d.description, icon: !!d.icon, message: d.message, id: d.id })); }

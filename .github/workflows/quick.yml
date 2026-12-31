@@ -1,0 +1,9 @@
+name: quick
+on: { push: { branches: [quick] } }
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - run: node quick/app.mjs

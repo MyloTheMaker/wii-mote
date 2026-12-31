@@ -5,6 +5,19 @@ export const ask = async (what, args) => { const r = await hub.ask('yt', { what,
 export const seen = id => S.history.find(v => v.id === id);
 export const mixed = l => { const out = [], have = new Set(); for (let i = 0; i < Math.max(0, ...l.map(x => x.length)); i++) for (const x of l) if (x[i] && !have.has(x[i].id)) { have.add(x[i].id); out.push(x[i]); } return out; };
 
+// ---- your account
+export const account = { name: '', known: false };
+let changed = 0;
+async function check() { try { const a = await ask('account'); account.name = a.name || ''; if (a.expired) toast('Your YouTube sign-in ran out. Sign in again'); } catch { /* offline: ask again next time */ return; } account.known = true; }
+export async function signIn() {
+  toast('Sign in with your keyboard. B closes the window');
+  if (!await hub.ask('signin')) return false;
+  await busy(check()); changed++;
+  toast(account.name ? `Signed in as ${account.name}` : "Signing in didn't work. Try again");
+  return !!account.name;
+}
+export async function signOut() { await hub.ask('signout'); account.name = ''; changed++; toast('Signed out'); }
+
 export function card(v) {
   if (v.kind === 'channel') return pick('button.card.chan', () => go(channel(v.id, v.title)), h('img', { src: v.face, alt: '' }), h('b', v.title), h('small', 'Channel'));
   const img = h('img', { src: `https://i.ytimg.com/vi/${v.id}/hq720.jpg`, alt: '', loading: 'lazy', onerror: () => { if (!img.src.includes('mqdefault')) img.src = `https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`; } });
@@ -43,10 +56,12 @@ function grid() {
 const first = el => el.querySelector('.grid [data-f]');
 
 // ---- the start page
-const TOPICS = ['Music', 'Gaming', 'Animation', 'Comedy', 'Science', 'Sports', 'News'];
+const TOPICS = ['Music', 'Gaming', 'Animation', 'Comedy', 'News'];
 const topic = async t => ({ ...await ask('search', { q: t.toLowerCase(), week: true }), from: 'search' });
-/** What goes with the last things you watched, or a bit of everything while there's nothing yet. */
+const mine = what => async () => ({ ...await ask('mine', { what }), from: 'browse' });
+/** Your account's own start page. Without one: what goes with the last things you watched, or a bit of everything. */
 async function forYou() {
+  if (account.name) { const r = await mine('home')(); if (r.items.length) return r; }
   const old = S.history.slice(0, 4), have = new Set(S.history.slice(0, 60).map(v => v.id));
   const l = await Promise.allSettled(old.length ? old.map(v => ask('related', { id: v.id })) : TOPICS.slice(0, 5).map(topic));
   const ok = l.filter(r => r.status === 'fulfilled').map(r => r.value.items);
@@ -71,14 +86,30 @@ function start() {
     if (await g.fill(load, empty) && now() === s && current()?.closest('.chips') && first(s.el)) focus(first(s.el));
   };
   const chip = (name, load, empty) => pick('button.chip', () => show(name, load, empty), name);
-  chips.append(pick('button.chip.find', () => go(search()), 'Search'),
-    chip('For you', forYou), chip('Following', following, 'Channels you follow show up here. Open a channel and choose “Follow”.'), ...TOPICS.map(t => chip(t, () => topic(t))));
+  const mark = () => { for (const c of chips.children) c.classList.toggle('set', c.textContent === tab); };
+  let drawn = -1;
+  const draw = () => {
+    drawn = changed;
+    chips.replaceChildren(pick('button.chip.find', () => go(search()), 'Search'), chip('For you', forYou),
+      ...(account.name ? [chip('Subscriptions', mine('subscriptions'), 'No new videos from your subscriptions.'), chip('History', mine('history'), 'Nothing in your history.')] : []),
+      ...(!account.name || S.follows.length ? [chip('Following', following, 'Channels you follow show up here. Open a channel and choose “Follow”.')] : []),
+      ...TOPICS.map(t => chip(t, () => topic(t))),
+      account.name ? '' : pick('button.chip', async () => { if (await signIn() && now() === s) s.show(); }, 'Sign in'));
+    mark();
+  };
   const s = {
     el: h('div.scroll', h('h1', 'YouTube'), chips, g.el),
     legend: () => [['a', 'Choose'], ['b', 'Back'], ['2', 'Search'], ['minus', 'Down'], ['plus', 'Up']],
     // from further down, B goes to the top first
     pad(b, again) { if (b === 'b' && !again && s.el.scrollTop > 300) { focus(chips.querySelector('.set')); s.el.scrollTo({ top: 0, behavior: 'smooth' }); return true; } return false; },
-    show() { if (!tab) { s.focus = chips.children[1]; chips.children[1].act(); } },
+    async show() {
+      if (drawn === changed) return;
+      if (!account.known) await busy(check());
+      if (drawn === changed) return;
+      draw();
+      s.focus = chips.children[1]; if (now() === s) focus(s.focus, true);
+      s.focus.act();
+    },
   };
   return s;
 }

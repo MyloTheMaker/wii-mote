@@ -20,13 +20,17 @@ if (!live) {
     const T = ['Building a treehouse with only hand tools', 'The quietest room in the world', 'Speedrunning a game nobody finished', 'Four hours of rain on a tin roof', 'Why old arcades smelled like that', 'I restored a 1980s synthesizer', 'Every bridge in one city, ranked by how much I like walking over it on a cold morning', 'Tiny kitchen, big soup'];
     const items = Array.from({ length: 24 }, (_, i) => ({ kind: 'video', id: 'fake' + String(i).padStart(7, '0'), title: T[i % 8], channel: ['Workshop Nine', 'Field Notes', 'Late Pixel'][i % 3], channelId: 'UC' + i % 3, len: ['12:04', '8:31', '1:02:19'][i % 3], live: i === 5, info: '124K views · 3 days ago', face: '' }));
     ipcMain.removeHandler('yt');
-    ipcMain.handle('yt', (e, { what }) => what === 'suggest' ? ['lofi beats', 'lofi radio', 'lofi rain'] : { items: what === 'more' ? [] : items, more: '', title: 'Workshop Nine', about: null });
+    globalThis.ad = null; globalThis.clicks = 0; globalThis.me = '';
+    ipcMain.removeHandler('player'); ipcMain.handle('player', () => globalThis.ad);
+    ipcMain.removeHandler('click'); ipcMain.handle('click', () => { globalThis.clicks++; });
+    ipcMain.removeHandler('signin'); ipcMain.handle('signin', () => { globalThis.me = 'Test Person'; return true; });
+    ipcMain.handle('yt', (e, { what }) => what === 'account' ? { name: globalThis.me } : what === 'suggest' ? ['lofi beats', 'lofi radio', 'lofi rain'] : { items: what === 'more' ? [] : items, more: '', title: 'Workshop Nine', about: null });
   });
   await page.route(/ytimg/, r => { const n = +/fake0*(\d+)/.exec(r.request().url())[1]; r.fulfill({ contentType: 'image/svg+xml', body: `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360"><rect width="640" height="360" fill="hsl(${n * 47} 45% 45%)"/><circle cx="${120 + n * 20}" cy="180" r="110" fill="hsl(${n * 47 + 40} 60% 65%)"/></svg>` }); });
   await page.route(/iframe_api/, r => r.fulfill({ contentType: 'text/javascript', body: `
     window.YT = { Player: class { constructor(e, o) { this.t = o.playerVars.start || 0; this.s = 1; const f = document.createElement('div'); f.style.background = 'linear-gradient(120deg,#355,#a75)'; e.replaceWith(f); this.f = f; window.fakePlayer = this; this.o = o;
       setTimeout(() => { if (o.videoId.endsWith('3')) o.events.onError({ data: 100 }); else { o.events.onReady(); this.say(1); } }, 50); setInterval(() => { if (this.s === 1) this.t += .1; }, 100); }
-      say(s) { this.s = s; this.o.events.onStateChange({ data: s }); } getCurrentTime() { return this.t; } getDuration() { return 724; } playVideo() { this.say(1); } pauseVideo() { this.say(2); } seekTo(t) { this.t = t; } setVolume() {} unMute() {} setPlaybackRate() {} destroy() { this.f.remove(); } } };
+      say(s) { this.s = s; this.o.events.onStateChange({ data: s }); } getPlayerState() { return this.s; } getCurrentTime() { return this.t; } getDuration() { return 724; } playVideo() { this.say(1); } pauseVideo() { this.say(2); } seekTo(t) { this.t = t; } setVolume() {} unMute() {} setPlaybackRate() {} destroy() { this.f.remove(); } } };
     window.onYouTubeIframeAPIReady();` }));
 }
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -41,13 +45,14 @@ const cards = () => page.locator('.grid:visible .card').count();
 await wait(1000);
 await shot('01-hub');
 check('starts on YouTube', await on() === 'YouTube');
-await press('right'); await press('a'); await wait(300); await shot('02-remote'); await press('b');
+check('dark from the start', await page.evaluate(() => document.documentElement.classList.contains('night')));
+await press('down', 'a'); await wait(300); check('opens the remote page', await page.locator('.panel h1').innerText() === 'Wii Remote'); await shot('02-remote'); await press('b');
 if (exe) { // really ask Windows about its Bluetooth
   const r = await page.evaluate(() => hub.ask('pair')); console.log('pairing says', JSON.stringify(r)); check('pairing runs without crashing', !r.error);
   const s = await page.evaluate(() => hub.ask('remotes')); console.log('controllers', JSON.stringify(s)); check('controllers can be read', !s.problem);
 }
 await send('remotes', { remotes: [{ slot: 0, battery: 82, gyro: false }], problem: '' });
-await press('left', 'a');
+await press('up', 'a');
 check('videos show up', await until(async () => await cards() > 7)); await wait(1500);
 await shot('03-youtube');
 if (live) console.log((await page.locator('.card').allInnerTexts()).slice(0, 5).map(t => t.replace(/\n+/g, ' | ')).join('\n'));
@@ -80,15 +85,27 @@ if (live) for (const id of ['aqz-KE-bpKQ', 'jNQXAC9IVRw']) { // two that surely 
 await shot('08-player');
 if (!live) {
   await press('right', 'right', 'right'); await wait(700); console.log('after three hops', await where()); check('skips 30 seconds', /^0:3\d/.test(await where()));
+  // a skippable ad in the middle, with everything YouTube says around it
+  const ad = a => app.evaluate((_, a) => { globalThis.ad = a; }, a), over = () => page.locator('.later').isVisible();
+  await ad({ ad: true, skip: null, left: 14, s: 1 }); await wait(500);
+  check('says an ad is on', /Ad, 0:1/.test(await page.locator('.ad-note').innerText()));
+  await page.evaluate(() => { fakePlayer.t = 34; fakePlayer.say(0); }); await wait(900); check('an ad that ends is not the end of the video', !await over());
+  await ad({ ad: true, skip: { x: 900, y: 600 }, left: 9, s: 1 }); await wait(500); await shot('16-ad');
+  await press('a'); await wait(200); check('A skips it', await app.evaluate(() => globalThis.clicks) > 0);
+  await ad(null); await page.evaluate(() => fakePlayer.say(0)); await wait(700); check('the video goes on by itself after an ad', await page.evaluate(() => fakePlayer.s) === 1 && !await over());
+  await page.evaluate(() => fakePlayer.say(2)); await wait(3000); check('and is woken if YouTube leaves it paused', await page.evaluate(() => fakePlayer.s) === 1);
+  await page.evaluate(() => { fakePlayer.t = 34; }); await wait(400);
   await press('up'); check('buttons open', await on() === 'Pause'); await shot('09-player-buttons');
   await press('down'); check('next videos below', /ago/.test(await on())); await press('b'); await press('a'); await shot('10-paused'); await press('a');
-  await page.evaluate(() => fakePlayer.say(0)); await wait(400); await shot('11-next'); check('offers the next one', await page.locator('.later').isVisible());
+  await page.evaluate(() => { fakePlayer.t = 724; fakePlayer.say(0); }); await wait(900); await shot('11-next'); check('offers the next one', await page.locator('.later').isVisible());
   await press('a'); await wait(600); check('plays the next one', await page.locator('.later').isHidden());
   await wait(500); await press('right', 'right', 'right', 'right'); await wait(900);
   await press('b'); check('back to results', await page.locator('.scroll:visible h1').innerText() !== '');
   await press('right', 'right', 'right', 'a'); await wait(500); await shot('12-gone'); check('says when a video is gone', await page.locator('.note.over.on').isVisible()); await press('a');
   await press('home'); await wait(700); await shot('13-hub-again'); check('hub offers to keep watching', await page.locator('.recent .card').count() > 0);
-  await press('right', 'down', 'a'); await press('down', 'a'); await wait(300); await shot('14-settings-dark'); await press('b'); await shot('15-hub-dark');
+  await press('down', 'right', 'a'); await shot('15-hub-light'); check('light mode', !await page.evaluate(() => document.documentElement.classList.contains('night'))); await press('a');
+  await press('right', 'a'); await press('a'); await wait(900); check('signs in from Settings', /Test Person/.test(await page.locator('.panel').innerText())); await shot('14-settings');
+  await press('b', 'up', 'left', 'left', 'left', 'a'); await wait(900); console.log('chips', (await page.locator('.scroll:visible .chips').innerText()).replace(/\n/g, ' ')); check('subscriptions show up', /Subscriptions/.test(await page.locator('.scroll:visible .chips').innerText())); await shot('17-signed-in');
 }
 await app.close();
 if (bad.length) { console.log('PROBLEMS\n' + bad.join('\n')); process.exit(1); }

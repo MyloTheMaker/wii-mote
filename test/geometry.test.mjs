@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert';
-import { next, Aim, Steps } from '../ui/geometry.js';
+import { next, Aim, Steps } from '../ui/geometry.mjs';
 const at = (x, y, w = 10, h = 10) => ({ left: x, right: x + w, top: y, bottom: y + h });
 test('moves in a grid', () => {
   const g = [at(0, 0), at(20, 0), at(40, 0), at(0, 20), at(20, 20)];

@@ -1,0 +1,112 @@
+'use strict';
+const { EventEmitter } = require('node:events');
+const { spawn, execFile } = require('node:child_process');
+const fs = require('node:fs'), path = require('node:path');
+
+/**
+ * Services with copy protection (Netflix and so on) only play in a browser that has been certified for it. So they open in
+ * Edge, which every Windows has, full screen and with a profile of its own. Meanwhile the Wii Remote works as keys and mouse.
+ */
+const SERVICES = {
+  netflix: 'https://www.netflix.com/browse', disney: 'https://www.disneyplus.com/home', prime: 'https://www.primevideo.com/', hulu: 'https://www.hulu.com/hub/home',
+  max: 'https://play.hbomax.com/', twitch: 'https://www.twitch.tv/', crunchyroll: 'https://www.crunchyroll.com/', tubi: 'https://tubitv.com/',
+};
+const address = ({ id, video }) => id === 'youtube' && /^[\w-]{11}$/.test(video || '') ? 'https://www.youtube.com/watch?v=' + video : SERVICES[id];
+
+function browser() {
+  const e = process.env, at = [e['ProgramFiles(x86)'], e.ProgramFiles, e.LOCALAPPDATA].filter(Boolean);
+  const l = [...at.map(a => path.join(a, 'Microsoft', 'Edge', 'Application', 'msedge.exe')), ...at.map(a => path.join(a, 'Google', 'Chrome', 'Application', 'chrome.exe'))];
+  return l.find(f => fs.existsSync(f));
+}
+
+// Windows' numbers for keys
+const KEY = { up: 0x26, down: 0x28, left: 0x25, right: 0x27, a: 0x0D, 2: 0x20, plus: 0xAF, minus: 0xAE }, BACK = 0xA6, F11 = 0x7A;
+const ARROWS = ['up', 'down', 'left', 'right'], REPEATS = [...ARROWS, 'plus', 'minus'];
+
+function windows() {
+  const u = require('koffi').load('user32.dll'), f = (name, ret, ...args) => u.func('__stdcall', name, ret, args);
+  const keybd = f('keybd_event', 'void', 'uint8', 'uint8', 'uint32', 'uint64'), mouse = f('mouse_event', 'void', 'uint32', 'uint32', 'uint32', 'int32', 'uint64');
+  const top = f('GetTopWindow', 'int64', 'int64'), next = f('GetWindow', 'int64', 'int64', 'uint32'), visible = f('IsWindowVisible', 'int', 'int64');
+  const owner = f('GetWindowThreadProcessId', 'uint32', 'int64', 'void *'), rect = f('GetWindowRect', 'int', 'int64', 'void *'), front = f('GetForegroundWindow', 'int64');
+  const pid = h => { const b = Buffer.alloc(4); owner(h, b); return b.readUInt32LE(); };
+  const box = h => { const b = Buffer.alloc(16); rect(h, b); return [0, 4, 8, 12].map(i => b.readInt32LE(i)); };
+  const post = f('PostMessageW', 'int', 'int64', 'uint32', 'uint64', 'int64'), raise = f('SetForegroundWindow', 'int', 'int64');
+  return {
+    key: k => { const x = [0x25, 0x26, 0x27, 0x28, 0xA6, 0xAE, 0xAF].includes(k) ? 1 : 0; keybd(k, 0, x, 0); keybd(k, 0, x | 2, 0); },
+    click: () => { mouse(2, 0, 0, 0, 0); mouse(4, 0, 0, 0, 0); }, wheel: n => mouse(0x800, 0, 0, n, 0), to: f('SetCursorPos', 'int', 'int', 'int'),
+    front: () => pid(front()), raise, close: h => post(h, 0x10, 0, 0), box,
+    of(id) { const l = []; let h = top(0); for (let i = 0; Number(h) && i < 2000; i++, h = next(h, 2)) if (visible(h) && pid(h) === id) { const [a, b, c, d] = box(h); if (c - a > 200 && d - b > 200) l.push(h); } return l; },
+  };
+}
+
+/** Events: say(text), open(on), aim(on), failed(text) */
+class Services extends EventEmitter {
+  /** o: { dir: where its profile lives, screen(): { x, y, width, height } in real pixels, settings(), Aim, Steps } */
+  constructor(o) { super(); this.o = o; this.child = null; this.tilt = false; this.held = {}; }
+  get active() { return !!this.child; }
+  start(what, dark) {
+    const url = address(what), exe = browser();
+    if (!url) throw new Error('unknown service');
+    if (this.child) return 'Something is open already.';
+    if (process.platform !== 'win32' || !exe) return 'This needs Microsoft Edge or Google Chrome.';
+    try { this.w ||= windows(); } catch (e) { return e.message; }
+    const s = this.o.screen(), at = Date.now();
+    const c = this.child = spawn(exe, ['--app=' + url, '--user-data-dir=' + this.o.dir, '--no-first-run', '--no-default-browser-check', '--disable-background-mode', '--start-fullscreen', '--enable-spatial-navigation', '--autoplay-policy=no-user-gesture-required', `--window-position=${s.x},${s.y}`, ...(dark ? ['--force-dark-mode'] : [])], { stdio: 'ignore' });
+    this.aim = new this.o.Aim(); this.steps = new this.o.Steps(); this.tilt = false; this.seen = false;
+    const over = () => { if (this.child !== c) return; this.child = null; clearInterval(this.watch); this.letGo(); this.emit('open', false); if (!this.seen) this.emit('failed', "The browser window didn't open. Try again."); };
+    c.on('error', over); c.on('exit', over);
+    let tried = false;
+    this.watch = setInterval(() => {
+      const l = this.w.of(c.pid);
+      if (l.length && !this.seen) { this.seen = true; this.seenAt = Date.now(); this.w.raise(l[0]); }
+      else if (!l.length && (this.seen || Date.now() - at > 25000)) this.stop(); // closed by hand, or it never came
+      if (l.length && !tried && Date.now() - this.seenAt > 2500) { tried = true; if (!this.full(l[0]) && this.w.front() === c.pid) this.w.key(F11); }
+    }, 500);
+    this.emit('open', true);
+    this.emit('say', 'HOME: back to the hub    A: choose    B: back    2: play or pause    1: tilt');
+    return '';
+  }
+  full(h) { const [a, b, c, d] = this.w.box(h), s = this.o.screen(); return c - a >= s.width - 2 && d - b >= s.height - 2; }
+  /** Asks it to close, so that sign-ins are saved, and only insists if it doesn't. */
+  stop() {
+    const c = this.child;
+    if (!c || this.stopping === c) return;
+    this.stopping = c; this.letGo();
+    for (const h of this.w.of(c.pid)) this.w.close(h);
+    setTimeout(() => { if (this.child === c) execFile('taskkill', ['/PID', String(c.pid), '/T', '/F'], () => {}); }, 4000);
+  }
+  letGo() { for (const t of Object.values(this.held)) clearTimeout(t); this.held = {}; }
+  setTilt(on) { this.tilt = on; this.pointing = false; this.aim.reset(); this.steps.reset(); this.emit('aim', on); this.emit('say', on ? 'Tilt on. Hold 1 to centre the pointer' : 'Tilt off'); }
+
+  pad({ b, down }) {
+    clearTimeout(this.held[b]); delete this.held[b];
+    if (b === '1') {
+      if (down) { this.oneAt = Date.now(); if (this.tilt) this.held[b] = setTimeout(() => { this.aim.reset(); this.steps.reset(); this.emit('say', 'Centred'); }, 500); }
+      else if (Date.now() - this.oneAt < 500) this.setTilt(!this.tilt);
+      return;
+    }
+    if (!down) return;
+    if (b === 'home') return this.stop();
+    this.press(b);
+    if (REPEATS.includes(b)) { const again = () => { this.press(b); this.held[b] = setTimeout(again, 110); }; this.held[b] = setTimeout(again, 400); }
+  }
+  /** Keys only ever go to the service's own window. */
+  press(b) {
+    if (!this.child || this.w.front() !== this.child.pid) return;
+    if (ARROWS.includes(b)) this.pointing = false;
+    if (b === 'a' && this.pointing) this.w.click(); else this.w.key(b === 'b' ? BACK : KEY[b]);
+  }
+  motion(m) {
+    if (!this.tilt || !this.child || this.w.front() !== this.child.pid) return;
+    const { style, speed = 1, flip } = this.o.settings();
+    if (style === 'steps') { const d = this.steps.move(m.tilt, performance.now(), speed, flip); if (d) this.press(d); return; }
+    if (!m.gyro && !m.tilt) return;
+    const s = this.o.screen(), [x, y] = this.aim.move(m, s.width, s.height, speed, flip), was = this.last || [-1e3, -1e3];
+    if (Math.hypot(x - was[0], y - was[1]) < (this.pointing ? 1.5 : s.width * .03)) return;
+    this.pointing = true; this.last = [x, y];
+    this.w.to(Math.round(s.x + Math.min(x, s.width - 1)), Math.round(s.y + Math.min(y, s.height - 1)));
+    const edge = y < s.height * .04 ? 1 : y > s.height * .96 ? -1 : 0;
+    if (edge && Date.now() - (this.wheelAt || 0) > 60) { this.wheelAt = Date.now(); this.w.wheel(edge * 60); }
+  }
+}
+module.exports = { Services, SERVICES, address, browser };

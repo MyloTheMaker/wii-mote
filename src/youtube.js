@@ -1,4 +1,5 @@
 'use strict';
+const { createHash } = require('node:crypto');
 /**
  * Finds things on YouTube without an account or an API key, by asking the same address youtube.com's own pages ask.
  * The answers are deep and change shape now and then, so nothing here relies on where in them something is: it walks
@@ -63,11 +64,19 @@ function parse(data) {
 }
 
 class YouTube {
-  constructor(fetch, lang = 'en', land = 'US') { this.fetch = fetch; this.lang = lang; this.land = land; }
+  /** cookies(): those for youtube.com, as [{ name, value }], once somebody signed in */
+  constructor(fetch, cookies = async () => []) { this.fetch = fetch; this.cookies = cookies; this.lang = 'en'; this.land = 'US'; }
+  /** What youtube.com's own pages send to show who's asking. */
+  async who() {
+    const l = await this.cookies(), key = (l.find(c => c.name === 'SAPISID') || l.find(c => c.name === '__Secure-3PAPISID'))?.value;
+    if (!key || !l.some(c => c.name === 'LOGIN_INFO')) return null;
+    const at = Math.floor(Date.now() / 1000), site = 'https://www.youtube.com';
+    return { Cookie: l.map(c => c.name + '=' + c.value).join('; '), Authorization: `SAPISIDHASH ${at}_${createHash('sha1').update(`${at} ${key} ${site}`).digest('hex')}`, 'X-Origin': site, Origin: site, 'X-Goog-AuthUser': '0' };
+  }
   async ask(what, body) {
     const r = await this.fetch(API + what + '?prettyPrint=false', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-YouTube-Client-Name': '1', 'X-YouTube-Client-Version': VERSION },
+      headers: { 'Content-Type': 'application/json', 'X-YouTube-Client-Name': '1', 'X-YouTube-Client-Version': VERSION, ...await this.who() },
       body: JSON.stringify({ context: { client: { clientName: 'WEB', clientVersion: VERSION, hl: this.lang, gl: this.land } }, ...body }),
       signal: AbortSignal.timeout(15000),
     });
@@ -85,6 +94,13 @@ class YouTube {
       ...parse(two?.secondaryResults || {}),
       about: owner && { title: text(main?.title), channel: text(owner.title), channelId: browseId(owner.title) || browseId(owner.navigationEndpoint), face: big(owner.thumbnail?.thumbnails) },
     };
+  }
+  /** Only with an account: home, subscriptions, history */
+  async mine({ what }) { return parse((await this.ask('browse', { browseId: { home: 'FEwhat_to_watch', subscriptions: 'FEsubscriptions', history: 'FEhistory' }[what] })).contents || {}); }
+  async account() {
+    if (!await this.who()) return { name: '' };
+    const h = first(await this.ask('account/account_menu', {}), 'activeAccountHeaderRenderer');
+    return h ? { name: text(h.accountName) || 'Signed in', face: big(h.accountPhoto?.thumbnails) } : { name: '', expired: true };
   }
   async channel({ id }) {
     const d = await this.ask('browse', { browseId: id, params: 'EgZ2aWRlb3PyBgQKAjoA' }), m = d.metadata?.channelMetadataRenderer || {};

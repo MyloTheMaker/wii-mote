@@ -1,11 +1,12 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, net, session, utilityProcess } = require('electron');
+const { app, BrowserWindow, ipcMain, net, screen, session, utilityProcess } = require('electron');
 const http = require('node:http'), fs = require('node:fs'), path = require('node:path');
 const { YouTube } = require('./youtube');
 const { Manager } = require('./remote/manager');
+const { Services } = require('./services');
 
 if (!app.requestSingleInstanceLock()) app.quit();
-let win, wii, origin;
+let win, wii, origin, services, probe, login, hint, settings = {};
 
 // ---- what it remembers
 const file = () => path.join(app.getPath('userData'), 'wii-mote.json');
@@ -14,7 +15,7 @@ function save(data) { const f = file(); fs.writeFileSync(f + '.new', JSON.string
 
 // ---- the pages. They come from a small local server, because YouTube's player refuses pages that are plain files (error 153).
 const UI = path.join(__dirname, '..', 'ui');
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
 const CSP = "default-src 'self'; script-src 'self' https://www.youtube.com; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; frame-src https://www.youtube.com; object-src 'none'; base-uri 'none'";
 function serve() {
   const server = http.createServer((q, a) => {
@@ -30,13 +31,14 @@ function serve() {
 // ---- the window
 const youtube = u => { try { const h = new URL(u); return h.protocol === 'https:' && /(^|\.)(youtube|google)\.com$/.test(h.hostname); } catch { return false; } };
 function open() {
-  const settings = load().settings || {};
+  settings = load().settings || {};
   win = new BrowserWindow({
-    width: 1280, height: 720, minWidth: 800, minHeight: 500, show: false, title: 'Wii-mote', backgroundColor: '#e6ebee', autoHideMenuBar: true,
+    width: 1280, height: 720, minWidth: 800, minHeight: 500, show: false, title: 'Wii-mote', backgroundColor: settings.dark === false ? '#e6ebee' : '#12191f', autoHideMenuBar: true,
     fullscreen: settings.fullscreen !== false,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, webviewTag: true, autoplayPolicy: 'no-user-gesture-required', backgroundThrottling: false },
   });
   win.removeMenu();
+  win.on('closed', () => { if (hint && !hint.isDestroyed()) hint.destroy(); if (services && services.active) services.stop(); });
   win.once('ready-to-show', () => win.show());
   const tell = () => send('window', { fullscreen: win.isFullScreen() });
   win.on('enter-full-screen', tell); win.on('leave-full-screen', tell);
@@ -61,11 +63,12 @@ const answer = (name, f) => ipcMain.handle(name, (e, x) => {
   if (e.senderFrame !== win.webContents.mainFrame) throw new Error('not allowed');
   return f(x);
 });
-const yt = new YouTube((u, o) => net.fetch(u, { ...o, credentials: 'omit' }));
+const cookies = () => session.defaultSession.cookies.get({ url: 'https://www.youtube.com' });
+const yt = new YouTube((u, o) => net.fetch(u, { ...o, credentials: 'omit' }), cookies);
 answer('load', load);
-answer('save', save);
+answer('save', d => { settings = d.settings || {}; save(d); });
 answer('yt', async ({ what, args }) => {
-  if (!['search', 'more', 'related', 'channel', 'suggest'].includes(what)) throw new Error('unknown');
+  if (!['search', 'more', 'related', 'channel', 'suggest', 'mine', 'account'].includes(what)) throw new Error('unknown');
   try { return await yt[what](args); } catch (e) { return { error: e.message }; }
 });
 answer('fullscreen', on => win.setFullScreen(!!on));
@@ -74,20 +77,12 @@ answer('aim', on => wii && wii.aim(!!on));
 answer('remotes', () => wii ? wii.state() : { remotes: [], problem: '' });
 answer('version', () => app.getVersion());
 
-/** Things the embedded player can do that its public interface leaves out. */
-const inPlayer = {
-  look: `(() => {
-    const p = document.getElementById('movie_player'), ad = !!p && p.classList.contains('ad-showing');
-    const b = ad && [...document.querySelectorAll('.ytp-skip-ad-button, .ytp-ad-skip-button-modern, .ytp-ad-skip-button')].find(x => x.offsetWidth > 0 && getComputedStyle(x).opacity > .1);
-    const r = b && b.getBoundingClientRect();
-    return { ad, skip: r ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null, captions: !!p && !!p.isSubtitlesOn && p.isSubtitlesOn() };
-  })()`,
-  captions: "(() => { const p = document.getElementById('movie_player'); p && p.toggleSubtitles && p.toggleSubtitles(); })()",
-};
+/** Looks into the embedded player: its public interface says nothing about ads or captions. */
 answer('player', async what => {
   const f = win.webContents.mainFrame.framesInSubtree.find(x => { try { return new URL(x.url).hostname === 'www.youtube.com' && x.url.includes('/embed/'); } catch { return false; } });
-  if (!f || !inPlayer[what]) return null;
-  try { return await f.executeJavaScript(inPlayer[what]); } catch { return null; }
+  const js = { look: probe.LOOK, captions: probe.CAPTIONS }[what];
+  if (!f || !js) return null;
+  try { return await f.executeJavaScript(js); } catch { return null; }
 });
 /** A mouse click inside our own window: how the remote presses YouTube's "Skip" button. */
 answer('click', async ({ x, y }) => {
@@ -98,6 +93,47 @@ answer('click', async ({ x, y }) => {
   try { for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await w.debugger.sendCommand('Input.dispatchMouseEvent', { type, ...at, button: type === 'mouseMoved' ? 'none' : 'left' }); }
   finally { if (mine) w.debugger.detach(); }
 });
+
+// ---- signing in, on Google's own page in a window of its own. Nothing here sees the password; what stays is the usual sign-in cookie.
+const signedIn = async () => (await cookies()).some(c => c.name === 'LOGIN_INFO');
+answer('signin', () => {
+  if (login) { login.focus(); return false; }
+  return new Promise(done => {
+    const w = login = new BrowserWindow({ parent: win, width: 520, height: 720, title: 'Sign in to YouTube', autoHideMenuBar: true, webPreferences: { sandbox: true, contextIsolation: true } });
+    w.removeMenu();
+    const look = async (_, u) => { try { if (new URL(u).hostname === 'www.youtube.com' && await signedIn()) w.close(); } catch { /* not there yet */ } };
+    w.webContents.on('did-navigate', look); w.webContents.on('did-navigate-in-page', look);
+    w.webContents.on('did-finish-load', () => look(0, w.webContents.getURL()));
+    w.on('closed', async () => { login = null; if (!win.isDestroyed()) win.focus(); done(await signedIn()); });
+    w.loadURL('https://accounts.google.com/ServiceLogin?service=youtube&continue=' + encodeURIComponent('https://www.youtube.com/')).catch(() => {});
+  });
+});
+answer('signout', () => session.defaultSession.clearStorageData({ storages: ['cookies'] }));
+
+// ---- other services, in the browser
+/** A line of text over whatever is on the screen. */
+let hintTimer;
+function tell(text) {
+  const a = screen.getDisplayMatching(win.getBounds()).bounds;
+  if (!hint || hint.isDestroyed()) { hint = new BrowserWindow({ show: false, frame: false, transparent: true, focusable: false, skipTaskbar: true, resizable: false, webPreferences: { sandbox: true } }); hint.setIgnoreMouseEvents(true); hint.setAlwaysOnTop(true, 'screen-saver'); }
+  hint.setBounds({ x: a.x + Math.round(a.width / 2) - 450, y: a.y + 30, width: 900, height: 70 });
+  hint.loadURL(origin + '/overlay.html#' + encodeURIComponent(text)).catch(() => {});
+  hint.showInactive();
+  clearTimeout(hintTimer); hintTimer = setTimeout(() => { if (!hint.isDestroyed()) hint.hide(); }, text.length > 50 ? 7000 : 2200);
+}
+async function prepare() {
+  probe = await import('../ui/probe.mjs');
+  const { Aim, Steps } = await import('../ui/geometry.mjs');
+  services = new Services({
+    dir: path.join(app.getPath('userData'), 'browser'), Aim, Steps, settings: () => settings,
+    screen: () => { const b = screen.getDisplayMatching(win.getBounds()).bounds; return process.platform === 'win32' ? screen.dipToScreenRect(null, b) : b; },
+  });
+  services.on('say', tell);
+  services.on('aim', on => wii && wii.aim(on));
+  services.on('failed', t => send('service', { failed: t }));
+  services.on('open', on => { if (win.isDestroyed()) return; send('service', { on }); if (!on) { if (hint && !hint.isDestroyed()) hint.hide(); win.show(); win.focus(); } });
+}
+answer('service', x => services.start(x, settings.dark !== false));
 
 // ---- pairing, in a process of its own
 let pairing = null;
@@ -118,23 +154,26 @@ answer('forget', () => pair({ forget: true }));
 function remotes() {
   try { wii = new Manager(require('node-hid')); } catch (e) { console.error('No Wii Remotes:', e.message); return; }
   wii.on('pad', p => {
+    if (services.active) return services.pad(p);
+    if (login) { if (p.down && (p.b === 'b' || p.b === 'home')) login.close(); return; }
     // Another program may be using the remote while we're in the background.
     if (!win || win.isDestroyed()) return;
     if (p.down && !win.isFocused()) { if (p.b === 'home') { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } return; }
     send('pad', p);
   });
-  wii.on('motion', m => { if (win && !win.isDestroyed() && win.isFocused()) send('motion', m); });
+  wii.on('motion', m => { if (services.active) return services.motion(m); if (win && !win.isDestroyed() && win.isFocused()) send('motion', m); });
   wii.on('state', s => send('remotes', s));
   wii.start();
 }
 
 app.whenReady().then(async () => {
   const no = s => { s.setPermissionRequestHandler((_, what, ok) => ok(what === 'fullscreen')); };
-  no(session.defaultSession); no(session.fromPartition('persist:youtube'));
+  no(session.defaultSession);
+  await prepare();
   await serve();
   open();
   remotes();
 });
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
 app.on('window-all-closed', () => app.quit());
-app.on('will-quit', () => wii && wii.stop());
+app.on('will-quit', () => { if (wii) wii.stop(); });

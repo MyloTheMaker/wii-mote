@@ -1,4 +1,4 @@
-import { next, Aim, Steps } from './geometry.js';
+import { next, Aim, Steps } from './geometry.mjs';
 
 export const $ = s => document.querySelector(s);
 /** h('div.card.big', { onclick }, 'text', child) */
@@ -19,7 +19,7 @@ export function h(what, ...rest) {
 export const pick = (what, act, ...rest) => { const e = h(what, { tabIndex: -1 }, ...rest); e.dataset.f = ''; e.act = act; return e; };
 
 // ---- what it remembers
-export const S = { settings: { fullscreen: true, night: false, style: 'pointer', speed: 1, flip: false, autoplay: true, volume: 80 }, history: [], follows: [], searches: [] };
+export const S = { settings: { fullscreen: true, dark: true, style: 'pointer', speed: 1, flip: false, autoplay: true, volume: 80 }, history: [], follows: [], searches: [] };
 let saving;
 export const save = () => { clearTimeout(saving); saving = setTimeout(() => hub.ask('save', S), 400); };
 export async function start() {
@@ -28,7 +28,7 @@ export async function start() {
   for (const k of ['history', 'follows', 'searches']) if (Array.isArray(d[k])) S[k] = d[k];
   look();
 }
-export const look = () => document.documentElement.classList.toggle('night', S.settings.night);
+export const look = () => document.documentElement.classList.toggle('night', S.settings.dark);
 
 // ---- small signs
 let work = 0, fade;
@@ -124,7 +124,12 @@ hub.on('pad', ({ b, down }) => {
   const again = () => { press(b, true); held[b] = setTimeout(again, 105); };
   if (ARROWS.includes(b) || b === 'plus' || b === 'minus') held[b] = setTimeout(again, 400);
 });
-window.addEventListener('blur', () => Object.keys(held).forEach(let_go));
+window.addEventListener('blur', () => {
+  Object.keys(held).forEach(let_go);
+  // YouTube's player likes to take the keyboard for itself, above all when an ad starts
+  setTimeout(() => { const e = document.activeElement; if (e && /^(IFRAME|WEBVIEW)$/.test(e.tagName)) { e.blur(); window.focus(); } }, 50);
+});
+hub.on('service', s => { if (s.failed) toast(s.failed); else if (!s.on) { hub.ask('aim', motion); now()?.show?.(); } });
 const KEYS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'a', Escape: 'b', Backspace: 'b', Home: 'home', '+': 'plus', '=': 'plus', '-': 'minus', PageUp: 'plus', PageDown: 'minus', ' ': 'a', 1: '1', 2: '2' };
 window.addEventListener('keydown', e => {
   if (e.ctrlKey || e.altKey || e.metaKey) return;

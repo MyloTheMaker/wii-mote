@@ -21,6 +21,8 @@ jobs:
         run: |
           npm version --no-git-tag-version --allow-same-version "1.0.$GITHUB_RUN_NUMBER"
           npm run dist
+      - name: Buttons reach Edge
+        run: node test/services.mjs
       - name: Walk through the built app with stand-in videos
         run: node test/shots.mjs shots/fake "dist/win-unpacked/Wii-mote.exe"
       # YouTube sometimes turns away machines in data centres, so this one only informs.

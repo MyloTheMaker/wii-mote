@@ -17,7 +17,7 @@ export default function settings() {
     news.textContent = 'Looking…';
     const u = await hub.ask('update', 'check');
     news.textContent = u.problem ? "Couldn't reach GitHub" : u.version ? updateText() : "You're up to date";
-  }, h('span', 'Updates'), news);
+  }, h('span', 'Check for updates'), news);
   const me = h('em'), who = () => { me.textContent = account.name || 'Sign in'; };
   let out = false;
   const user = pick('button.row', async () => { if (!account.name) await signIn(); else if (out) { await signOut(); out = false; } else { out = true; me.textContent = 'Press again to sign out'; return; } who(); }, h('span', 'YouTube account'), me);

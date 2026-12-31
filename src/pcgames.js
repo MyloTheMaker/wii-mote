@@ -51,12 +51,13 @@ class PcGames {
     const root = path.join(this.o.env.LOCALAPPDATA || '', 'Microsoft', 'WinGet', 'Packages'), exes = [];
     const look = (d, deep) => { try { for (const f of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, f.name); if (f.isDirectory()) { if (deep) look(p, deep - 1); } else if (/\.exe$/i.test(f.name) && !JUNK.test(f.name)) exes.push(p); } } catch { /* not there */ } };
     try { for (const d of fs.readdirSync(root)) if (d.toLowerCase().startsWith(g.id.toLowerCase() + '_')) look(path.join(root, d), 3); } catch { /* nothing like that */ }
-    const own = exes.find(f => g.find.test(path.basename(f, '.exe'))) || exes[0];
+    const best = () => exes.find(f => path.basename(f, '.exe').toLowerCase() === g.name.toLowerCase()) || exes.find(f => g.find.test(path.basename(f, '.exe')));
+    const own = best() || exes[0];
     if (own) return own;
     // some only leave a folder among the programs
     const e = this.o.env;
     for (const d of [e.ProgramFiles, e['ProgramFiles(x86)'], e.LOCALAPPDATA && path.join(e.LOCALAPPDATA, 'Programs')]) if (d) try { for (const f of fs.readdirSync(d)) if (g.find.test(f)) look(path.join(d, f), 2); } catch { /* not there */ }
-    return exes.find(f => g.find.test(path.basename(f, '.exe'))) || '';
+    return best() || '';
   }
   /** The program itself, for those that have to be told what to open */
   exe(id) {

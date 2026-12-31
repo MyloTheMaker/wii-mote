@@ -1,9 +1,9 @@
 'use strict';
-const path = require('node:path');
+const fs = require('node:fs'), path = require('node:path');
 /** Which emulator plays what. id: its name in winget. run: how it's told to start a game full screen. */
 const EMULATORS = {
   mgba: { id: 'JeffreyPfau.mGBA', name: 'mGBA', plays: 'Game Boy, Game Boy Color and Game Boy Advance', files: ['.gb', '.gbc', '.gba'], run: f => ['-f', f] },
-  mesen: { id: 'SourMesen.Mesen2', name: 'Mesen', plays: 'NES and Super Nintendo', files: ['.nes', '.fds', '.unf', '.sfc', '.smc'], run: f => ['--fullscreen', f] },
+  mesen: { id: 'SourMesen.Mesen2', name: 'Mesen', plays: 'NES and Super Nintendo', files: ['.nes', '.fds', '.unf', '.sfc', '.smc'], run: f => ['--fullscreen', f], ready: dir => { const f = path.join(dir, 'settings.json'); if (!fs.existsSync(f)) try { fs.writeFileSync(f, '{}'); } catch { /* then it asks once */ } } },
   ares: { id: 'ares-emulator.ares', name: 'ares', plays: 'Nintendo 64, Mega Drive, Master System and more', files: ['.n64', '.z64', '.v64', '.md', '.gen', '.sms', '.gg', '.pce', '.ngp', '.ngc', '.ws', '.wsc'], run: f => ['--fullscreen', f] },
   melonds: { id: 'melonDS.melonDS', name: 'melonDS', plays: 'Nintendo DS', files: ['.nds', '.dsi'], run: f => ['-f', f] },
   ppsspp: { id: 'PPSSPPTeam.PPSSPP', name: 'PPSSPP', plays: 'PSP', files: ['.cso', '.pbp'], run: f => ['--fullscreen', f] },

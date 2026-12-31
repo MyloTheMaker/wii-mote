@@ -122,6 +122,7 @@ class Games {
     const e = EMULATORS[k], exe = e && this.o.pc && this.o.pc.exe(e.id);
     if (!e) return 'No emulator here plays that.';
     if (!exe) return `This needs ${e.name}. Install it under Get games, Emulators.`;
+    e.ready?.(path.dirname(exe)); // spares its questions at the first start
     return this.spawn(exe, e.run(file), true);
   }
   /** What's in the folders somebody pointed at. A PlayStation 2 disc looks like a Wii one from the outside, so those go by what's inside. */

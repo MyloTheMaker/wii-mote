@@ -129,6 +129,20 @@ window.addEventListener('blur', () => {
   // YouTube's player likes to take the keyboard for itself, above all when an ad starts
   setTimeout(() => { const e = document.activeElement; if (e && /^(IFRAME|WEBVIEW)$/.test(e.tagName)) { e.blur(); window.focus(); } }, 50);
 });
+// A game that's still there after coming back from it
+let asking = null;
+hub.on('game', g => {
+  if (!g.on) { if (asking && now() === asking) back(); asking = null; return; }
+  if (asking && now() === asking) return;
+  asking = {
+    el: h('div.panel.scroll', h('h1', 'Your game is still running'), h('p.big', 'Keep holding HOME to close it.'), h('div.rows',
+      pick('button.row', () => { hub.ask('resume'); back(); }, h('span', 'Back to the game')),
+      pick('button.row', () => { hub.ask('endgame'); toast('Closing it'); }, h('span', 'Close the game'), h('em', "Save first, or you'll lose progress")),
+      pick('button.row', () => back(), h('span', 'Leave it running')))),
+  };
+  go(asking);
+});
+hub.on('mainmenu', () => { asking = null; press('home'); });
 hub.on('service', s => { if (s.failed) toast(s.failed); else if (!s.on) { hub.ask('aim', motion); now()?.show?.(); } });
 const KEYS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'a', Escape: 'b', Backspace: 'b', Home: 'home', '+': 'plus', '=': 'plus', '-': 'minus', PageUp: 'plus', PageDown: 'minus', ' ': 'a', 1: '1', 2: '2' };
 window.addEventListener('keydown', e => {
@@ -150,6 +164,7 @@ let last = [0, 0], shown = false, remotes = { remotes: [], problem: '' };
 export const pads = () => remotes;
 export function setMotion(on) {
   if (on && !remotes.remotes.length) { toast('Connect a Wii Remote to use tilt'); return; }
+  if (on && remotes.quiet) { toast('Tilt works again when the game is closed'); return; }
   motion = on;
   hub.ask('aim', on);
   aim.reset(); steps.reset(); hidePointer();
@@ -181,7 +196,7 @@ function status(s) {
   remotes = s;
   const r = s.remotes[0];
   document.querySelectorAll('#leds i').forEach((e, i) => e.classList.toggle('lit', s.remotes.some(x => x.slot === i)));
-  $('#who').textContent = r ? `${r.battery}%` : '';
+  $('#who').textContent = r && r.battery >= 0 ? `${r.battery}%` : '';
   if (lost) { if (motion) { motion = false; hub.ask('aim', false); hidePointer(); legend(); } toast('Wii Remote disconnected. Press any button on it to come back'); }
   now()?.remotes?.();
 }

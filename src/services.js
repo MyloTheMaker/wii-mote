@@ -4,12 +4,12 @@ const { spawn, execFile } = require('node:child_process');
 const fs = require('node:fs'), path = require('node:path');
 
 /**
- * Services with copy protection (Netflix and so on) only play in a browser that has been certified for it. So they open in
- * Edge, which every Windows has, full screen and with a profile of its own. Meanwhile the Wii Remote works as keys and mouse.
+ * Some services only play their films in a browser that has been certified for it. So all of them open in Edge, which every
+ * Windows has, full screen and with a profile of its own. Meanwhile the Wii Remote works as keys and mouse.
  */
 const SERVICES = {
-  netflix: 'https://www.netflix.com/browse', disney: 'https://www.disneyplus.com/home', prime: 'https://www.primevideo.com/', hulu: 'https://www.hulu.com/hub/home',
-  max: 'https://play.hbomax.com/', twitch: 'https://www.twitch.tv/', crunchyroll: 'https://www.crunchyroll.com/', tubi: 'https://tubitv.com/',
+  tubi: 'https://tubitv.com/', pluto: 'https://pluto.tv/live-tv', twitch: 'https://www.twitch.tv/', kick: 'https://kick.com/',
+  plex: 'https://watch.plex.tv/', roku: 'https://therokuchannel.roku.com/', dailymotion: 'https://www.dailymotion.com/',
 };
 const address = ({ id, video }) => id === 'youtube' && /^[\w-]{11}$/.test(video || '') ? 'https://www.youtube.com/watch?v=' + video : SERVICES[id];
 
@@ -28,13 +28,17 @@ function windows() {
   const keybd = f('keybd_event', 'void', 'uint8', 'uint8', 'uint32', 'uint64'), mouse = f('mouse_event', 'void', 'uint32', 'uint32', 'uint32', 'int32', 'uint64');
   const top = f('GetTopWindow', 'int64', 'int64'), next = f('GetWindow', 'int64', 'int64', 'uint32'), visible = f('IsWindowVisible', 'int', 'int64');
   const owner = f('GetWindowThreadProcessId', 'uint32', 'int64', 'void *'), rect = f('GetWindowRect', 'int', 'int64', 'void *'), front = f('GetForegroundWindow', 'int64');
+  const alive = f('IsWindow', 'int', 'int64'), called = f('GetClassNameW', 'int', 'int64', 'void *', 'int');
   const pid = h => { const b = Buffer.alloc(4); owner(h, b); return b.readUInt32LE(); };
   const box = h => { const b = Buffer.alloc(16); rect(h, b); return [0, 4, 8, 12].map(i => b.readInt32LE(i)); };
   const post = f('PostMessageW', 'int', 'int64', 'uint32', 'uint64', 'int64'), raise = f('SetForegroundWindow', 'int', 'int64');
   return {
     key: k => { const x = [0x25, 0x26, 0x27, 0x28, 0xA6, 0xAE, 0xAF].includes(k) ? 1 : 0; keybd(k, 0, x, 0); keybd(k, 0, x | 2, 0); },
     click: () => { mouse(2, 0, 0, 0, 0); mouse(4, 0, 0, 0, 0); }, wheel: n => mouse(0x800, 0, 0, n, 0), to: f('SetCursorPos', 'int', 'int', 'int'),
-    front: () => pid(front()), raise, close: h => post(h, 0x10, 0, 0), box,
+    front: () => pid(front()), owner: pid, raise, frontWindow: front, alive: h => alive(h) !== 0,
+    /** Windows only lets a program come forward right after a key press. */
+    allow: () => { keybd(0x12, 0, 0, 0); keybd(0x12, 0, 2, 0); },
+    called: h => { const b = Buffer.alloc(256); const n = called(h, b, 127); return b.toString('utf16le', 0, n * 2); }, close: h => post(h, 0x10, 0, 0), box,
     of(id) { const l = []; let h = top(0); for (let i = 0; Number(h) && i < 2000; i++, h = next(h, 2)) if (visible(h) && pid(h) === id) { const [a, b, c, d] = box(h); if (c - a > 200 && d - b > 200) l.push(h); } return l; },
   };
 }
@@ -109,4 +113,4 @@ class Services extends EventEmitter {
     if (edge && Date.now() - (this.wheelAt || 0) > 60) { this.wheelAt = Date.now(); this.w.wheel(edge * 60); }
   }
 }
-module.exports = { Services, SERVICES, address, browser };
+module.exports = { windows, Services, SERVICES, address, browser };

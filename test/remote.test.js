@@ -76,3 +76,10 @@ test('a remote that never answers is let go', () => {
   for (let i = 0; i < 400; i++) { t += 50; r.tick(); }
   assert.match(why, /answer/);
 });
+test('only listens while a game has it', () => {
+  const sent = [], log = [], r = new Remote({ write: b => sent.push(b) }, 0, () => 0);
+  r.on('down', b => log.push(b)); r.hush(true); r.start(); r.tick();
+  r.take(Uint8Array.from([0x37, 0, 0x80, ...Array(19).fill(0)])); r.take(Uint8Array.from([0x3D, 255, 255, ...Array(19).fill(255)]));
+  assert.deepEqual(log, ['home']); assert.equal(sent.length, 0); assert.equal(r.alive, true);
+  r.hush(false); assert.equal(sent[0][0], 0x15);
+});

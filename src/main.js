@@ -1,12 +1,14 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, net, screen, session, utilityProcess } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, net, screen, session, shell, utilityProcess } = require('electron');
+const { execFile } = require('node:child_process');
 const http = require('node:http'), fs = require('node:fs'), path = require('node:path');
 const { YouTube } = require('./youtube');
 const { Manager } = require('./remote/manager');
-const { Services } = require('./services');
+const { Services, windows } = require('./services');
+const { Games, RUNS, DISC } = require('./games');
 
 if (!app.requestSingleInstanceLock()) app.quit();
-let win, wii, origin, services, probe, login, hint, settings = {};
+let win, wii, origin, services, probe, login, hint, games, w32, settings = {};
 
 // ---- what it remembers
 const file = () => path.join(app.getPath('userData'), 'wii-mote.json');
@@ -122,6 +124,17 @@ function tell(text) {
   clearTimeout(hintTimer); hintTimer = setTimeout(() => { if (!hint.isDestroyed()) hint.hide(); }, text.length > 50 ? 7000 : 2200);
 }
 async function prepare() {
+  if (process.platform === 'win32') try { w32 = windows(); } catch (e) { console.error(e.message); }
+  games = new Games({
+    file: path.join(app.getPath('userData'), 'games.json'), documents: app.getPath('documents'),
+    open: x => { (x.startsWith('steam://') ? shell.openExternal(x) : shell.openPath(x).then(e => { if (e) send('service', { failed: e }); })); },
+    started: c => {
+      if (!c) { game = null; send('service', { failed: "It wouldn't start." }); return; }
+      const at = Date.now();
+      // When a game we started ourselves is over, the hub is next. Launchers that only hand over are gone much sooner.
+      c.on('exit', () => { if (Date.now() - at > 15000 && game && !(game.window && w32 && w32.alive(game.window)) && !services.active) { game = null; forward(); quiet(); } });
+    },
+  });
   probe = await import('../ui/probe.mjs');
   const { Aim, Steps } = await import('../ui/geometry.mjs');
   services = new Services({
@@ -131,8 +144,50 @@ async function prepare() {
   services.on('say', tell);
   services.on('aim', on => wii && wii.aim(on));
   services.on('failed', t => send('service', { failed: t }));
-  services.on('open', on => { if (win.isDestroyed()) return; send('service', { on }); if (!on) { if (hint && !hint.isDestroyed()) hint.hide(); win.show(); win.focus(); } });
+  services.on('open', on => { if (win.isDestroyed()) return; quiet(); send('service', { on }); if (!on) { if (hint && !hint.isDestroyed()) hint.hide(); win.show(); win.focus(); } });
 }
+// ---- games. While one runs, the Wii Remote is its own: we only listen, for HOME being held.
+let game = null; // { window } once we came back from it, { } while it's starting
+const quiet = () => wii && wii.hush(!services.active && !login && (!win.isFocused() || !!(game && game.window && w32 && w32.alive(game.window))));
+function forward() { if (win.isDestroyed()) return; if (w32) w32.allow(); if (win.isMinimized()) win.restore(); win.setAlwaysOnTop(true); win.show(); win.focus(); win.setAlwaysOnTop(false); }
+function comeBack() {
+  const h = w32 && w32.frontWindow();
+  forward();
+  if (!game || !h || ['Progman', 'WorkerW', 'Shell_TrayWnd'].includes(w32.called(h))) return;
+  game.window = h; quiet();
+  send('game', { on: true });
+}
+setInterval(() => { if (!win || win.isDestroyed() || !game || !game.window || w32.alive(game.window)) return; game = null; send('game', { on: false }); quiet(); }, 1500);
+/** HOME held for five seconds: everything that was opened from here closes, and the main menu is back. */
+function closeAll() {
+  if (services.active) services.stop();
+  if (login) login.close();
+  const h = game && game.window;
+  if (h && w32.alive(h)) {
+    const pid = w32.owner(h);
+    w32.close(h);
+    // It had its chance to save and leave by itself.
+    setTimeout(() => { if (w32.alive(h) && w32.owner(h) === pid && pid !== process.pid) execFile('taskkill', ['/PID', String(pid), '/T', '/F'], { windowsHide: true }, () => {}); }, 8000);
+  }
+  forward();
+  send('mainmenu');
+}
+answer('games', () => games.list());
+answer('play', key => {
+  if (game && game.window && w32.alive(game.window)) { send('game', { on: true }); return 'A game is still running.'; }
+  game = {};
+  const e = games.launch(key);
+  if (e) game = null; else setTimeout(() => tell('Hold HOME to come back, or 5 seconds to close it'), 1500);
+  return e;
+});
+answer('remove', key => games.remove(key));
+answer('add', async () => {
+  const r = await dialog.showOpenDialog(win, { title: 'Add games', buttonLabel: 'Add', properties: ['openFile', 'multiSelections', 'dontAddToRecent', 'noResolveAliases'], filters: [{ name: 'Games, shortcuts, launchers and discs', extensions: [...RUNS, ...DISC].map(x => x.slice(1)) }] });
+  return r.canceled ? '' : games.add(r.filePaths);
+});
+answer('resume', () => { if (game && game.window && w32.alive(game.window)) w32.raise(game.window); });
+answer('endgame', () => { if (game && game.window && w32.alive(game.window)) w32.close(game.window); });
+
 answer('service', x => services.start(x, settings.dark !== false));
 
 // ---- pairing, in a process of its own
@@ -151,19 +206,24 @@ function pair(job) {
 answer('pair', () => pair({ seconds: 45 }));
 answer('forget', () => pair({ forget: true }));
 
+let holding, closing;
 function remotes() {
   try { wii = new Manager(require('node-hid')); } catch (e) { console.error('No Wii Remotes:', e.message); return; }
   wii.on('pad', p => {
+    if (p.b === 'home') { clearTimeout(closing); if (p.down) closing = setTimeout(closeAll, 5000); }
     if (services.active) return services.pad(p);
     if (login) { if (p.down && (p.b === 'b' || p.b === 'home')) login.close(); return; }
     // Another program may be using the remote while we're in the background.
     if (!win || win.isDestroyed()) return;
-    if (p.down && !win.isFocused()) { if (p.b === 'home') { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } return; }
+    if (p.b === 'home') { clearTimeout(holding); if (p.down && !win.isFocused()) holding = setTimeout(comeBack, 1200); }
+    if (p.down && !win.isFocused()) return;
     send('pad', p);
   });
   wii.on('motion', m => { if (services.active) return services.motion(m); if (win && !win.isDestroyed() && win.isFocused()) send('motion', m); });
   wii.on('state', s => send('remotes', s));
   wii.start();
+  win.on('blur', () => setTimeout(quiet, 300)); win.on('focus', () => setTimeout(quiet, 300));
+  quiet();
 }
 
 app.whenReady().then(async () => {

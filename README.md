@@ -1,6 +1,6 @@
 # Wii-mote
 
-A TV-style hub for streaming apps on Windows, driven by a Wii Remote. No sensor bar needed. The first app is YouTube.
+A TV-style hub for Windows, driven by a Wii Remote: YouTube, free streaming services, your games, Minecraft instances and Dolphin library. No sensor bar needed.
 
 **[Download Wii-mote.exe](https://github.com/MyloTheMaker/wii-mote/releases/latest)**. The app isn't signed, so Windows may warn you: choose *More info*, then *Run anyway*.
 
@@ -18,7 +18,7 @@ Turn on Bluetooth, open **Wii Remote** in the hub, choose **Connect** and press 
 | + and − | Page up and down | Volume |
 | 1 | Tilt on or off. Hold to centre the pointer | |
 | 2 | Search | |
-| HOME | The hub | The hub |
+| HOME | The hub. In a game: hold it to come back | The hub |
 
 On a keyboard: arrows, Enter, Escape, + and −, 1, 2, Home. F11 switches full screen.
 
@@ -26,7 +26,25 @@ On a keyboard: arrows, Enter, Escape, + and −, 1, 2, Home. F11 switches full s
 
 ## YouTube
 
-There's no sign-in. "For you" comes from what you watched here, and channels you follow are kept on this computer. Videos play in YouTube's own player, so its ads stay. Search uses the address youtube.com itself uses, which isn't an official interface, so it can break when YouTube changes it.
+Signing in is optional (*YouTube > Sign in*). It happens on Google's own page, and brings your own start page, subscriptions, history and, with Premium, no ads. Without it, "For you" comes from what you watched here, and channels you follow are kept on this computer.
+
+Videos play in YouTube's own player, so its ads stay. Search and feeds use the address youtube.com itself uses, which isn't an official interface, so they can break when YouTube changes it.
+
+## Other services
+
+Tubi, Pluto TV, Twitch, Kick, Plex, the Roku Channel and Dailymotion open full screen in Microsoft Edge (or Chrome), with a profile of their own. There the D-pad works as arrow keys, A chooses, B goes back, 2 is the space bar, + and − change the volume, and tilt moves the mouse. HOME closes the service. Typing needs a keyboard.
+
+## Games
+
+**Games** lists what it finds by itself:
+
+- **Dolphin:** everything in the game folders set in Dolphin. Covers come from GameTDB, by the disc's ID.
+- **Minecraft:** instances from Prism Launcher, MultiMC and ATLauncher start directly. CurseForge, the Modrinth App and the official launcher can only be opened.
+- **Steam:** installed games.
+
+**Add** takes any program, shortcut or disc, and Dolphin.exe or a launcher that isn't in the usual place.
+
+While a game runs, Wii-mote leaves the remote alone and only listens, so Dolphin can use it: set Wii Remote 1 to *Real Wii Remote* in Dolphin's controller settings. **Hold HOME** for a second to come back to the hub, where you can close the game or go on. **Keep holding it for five seconds** and whatever you opened closes and you're at the main menu. A game that hasn't closed eight seconds later is ended, so save first.
 
 ## Working on it
 
@@ -34,4 +52,4 @@ There's no sign-in. "For you" comes from what you watched here, and channels you
 
 To add an app, make a file in `ui/apps/` that exports `{ id, name, open() }` and put it in `APPS` in `ui/app.js`.
 
-Not affiliated with Nintendo or YouTube.
+Not affiliated with Nintendo, YouTube or any of the other services.

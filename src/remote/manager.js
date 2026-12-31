@@ -9,7 +9,7 @@ class Manager extends EventEmitter {
   constructor(hid) {
     super();
     this.hid = hid; this.remotes = new Map(); this.later = new Map();
-    this.aiming = false; this.aimer = null; this.looking = false; this.problem = '';
+    this.quiet = false; this.aiming = false; this.aimer = null; this.looking = false; this.problem = '';
   }
   start() {
     this.timers = [setInterval(() => this.look(), 2000), setInterval(() => { for (const r of this.remotes.values()) r.tick(); }, 50), setInterval(() => this.report(), 16)];
@@ -48,13 +48,15 @@ class Manager extends EventEmitter {
     r.on('status', () => { if (!this.aimer) this.aimer = r; this.apply(); this.tell(); });
     r.on('down', b => { if (this.aimer !== r) { this.aimer = r; this.apply(); } this.emit('pad', { b, down: true }); });
     r.on('up', b => this.emit('pad', { b, down: false }));
+    if (this.quiet) r.hush(true);
     r.start();
   }
+  hush(on) { if (this.quiet === on) return; this.quiet = on; for (const r of this.remotes.values()) r.hush(on); if (!on) this.apply(); this.tell(); }
   /** Only the remote that was used last aims. */
   aim(on) { this.aiming = on; this.apply(); }
-  apply() { for (const r of this.remotes.values()) r.aim(this.aiming && r === this.aimer); }
+  apply() { for (const r of this.remotes.values()) r.aim(!this.quiet && this.aiming && r === this.aimer); }
   report() { if (this.aiming && this.aimer && this.aimer.alive) this.emit('motion', this.aimer.motion()); }
-  state() { return { remotes: [...this.remotes.values()].filter(r => r.alive).map(r => ({ slot: r.slot, battery: r.battery, gyro: r.gyro })), problem: this.problem }; }
+  state() { return { remotes: [...this.remotes.values()].filter(r => r.alive).map(r => ({ slot: r.slot, battery: r.battery, gyro: r.gyro })), problem: this.problem, quiet: this.quiet }; }
   tell() { this.emit('state', this.state()); }
 }
 module.exports = { Manager };

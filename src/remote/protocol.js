@@ -21,7 +21,7 @@ class Remote extends EventEmitter {
     this.held = new Set();
     this.alive = false; this.closed = false; this.battery = -1; this.rumble = false;
     this.heard = now(); this.idle = 0; this.askedAt = 0; this.modeAt = 0;
-    this.aiming = false;
+    this.aiming = false; this.quiet = false;
     this.lean = 0; this.tiltX = 0; this.tiltY = 0; this.tilts = 0;
     // MotionPlus (built into newer remotes): off, looking, starting, on, none
     this.plus = 'off'; this.plusAt = -1e4; this.turnedAt = 0; this.fell = 0; this.wake = 0;
@@ -34,7 +34,7 @@ class Remote extends EventEmitter {
 
   // ---- sending
   send(kind, ...b) {
-    if (this.closed) return;
+    if (this.closed || this.quiet) return;
     const r = Array(22).fill(0);
     r[0] = kind;
     b.forEach((v, i) => { r[i + 1] = v; });
@@ -42,6 +42,13 @@ class Remote extends EventEmitter {
     try { Promise.resolve(this.link.write(r)).catch(e => this.close(e.message)); } catch (e) { this.close(e.message); }
   }
   start() { this.askedAt = this.now(); this.send(0x15, 0); }
+  /** Only listen: somebody else, such as Dolphin, is telling it what to do. */
+  hush(on) {
+    if (this.quiet === on) return;
+    if (on) this.aim(false);
+    this.quiet = on;
+    if (!on && !this.closed) { this.heard = this.now(); this.idle = 0; this.start(); }
+  }
   light() { this.send(0x11, 0x10 << (this.slot & 3)); }
   /** Buttons only while nobody aims: the motion sensor costs battery. */
   kind() { return !this.aiming ? 0x30 : this.plus === 'on' ? 0x35 : 0x31; }
@@ -78,7 +85,7 @@ class Remote extends EventEmitter {
   setPlus(s) { this.plus = s; this.plusAt = this.now(); }
 
   tick() {
-    if (this.closed) return;
+    if (this.closed || this.quiet) return;
     const now = this.now();
     // Silence is normal while no button is pressed, so ask whether it's still there.
     if (now - this.heard > 5000) {
@@ -104,7 +111,10 @@ class Remote extends EventEmitter {
     if (kind < 0x20 || kind > 0x3F) return;
     this.heard = now; this.idle = 0;
     if (kind >= 0x30 && kind !== this.kind() && now - this.modeAt > 250) this.mode();
+    if (kind === 0x3D) return; // no buttons in this one
+    if (this.quiet && !this.alive) { this.alive = true; this.emit('status', { battery: -1, gyro: false }); }
     this.press(buttons(r));
+    if (this.quiet) return;
     if (kind === 0x20) this.status(r);
     else if (kind === 0x21) this.memory(r);
     else if (kind === 0x31 || kind === 0x35) {

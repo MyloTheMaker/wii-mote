@@ -1,11 +1,12 @@
 import { S, h, pick, start, go, save, look, toast, shortcut, pads } from './core.js';
 import youtube, { card } from './apps/youtube.js';
+import games from './apps/games.js';
 import services from './apps/services.js';
 import remote from './apps/remote.js';
 import settings from './apps/settings.js';
 
-/** The streaming apps, in this order. Each is { id, name, open(), find?() }. A new one is a file in apps/ and a word here. */
-const APPS = [youtube, ...services];
+/** What's in the hub, in this order. Each is { id, name, open(), find?() }. A new one is a file in apps/ and a word here. */
+const APPS = [youtube, games, ...services];
 
 const says = h('small');
 const dark = pick('button.chip', () => { S.settings.dark = !S.settings.dark; look(); save(); hubScreen.show(); });
@@ -19,7 +20,7 @@ const hubScreen = {
     recent),
   legend: () => [['a', 'Choose'], ['2', 'Search']],
   pad: b => b === 'b' || b === 'home',
-  remotes() { const r = pads().remotes[0]; says.textContent = r ? `${r.battery}%` : 'not connected'; },
+  remotes() { const r = pads().remotes[0]; says.textContent = r ? r.battery >= 0 ? `${r.battery}%` : 'connected' : 'not connected'; },
   show() {
     this.remotes();
     dark.textContent = S.settings.dark ? 'Light mode' : 'Dark mode';

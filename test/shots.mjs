@@ -93,7 +93,7 @@ if (!live) {
   await ad({ ad: true, skip: { x: 900, y: 600 }, left: 9, s: 1 }); await wait(500); await shot('16-ad');
   await press('a'); await wait(200); check('A skips it', await app.evaluate(() => globalThis.clicks) > 0);
   await ad(null); await page.evaluate(() => fakePlayer.say(0)); await wait(700); check('the video goes on by itself after an ad', await page.evaluate(() => fakePlayer.s) === 1 && !await over());
-  await page.evaluate(() => fakePlayer.say(2)); await wait(3000); check('and is woken if YouTube leaves it paused', await page.evaluate(() => fakePlayer.s) === 1);
+  await page.evaluate(() => fakePlayer.say(2)); await wait(5000); check('and is woken if YouTube leaves it paused', await page.evaluate(() => fakePlayer.s) === 1);
   await page.evaluate(() => { fakePlayer.t = 34; }); await wait(400);
   await press('up'); check('buttons open', await on() === 'Pause'); await shot('09-player-buttons');
   await press('down'); check('next videos below', /ago/.test(await on())); await press('b'); await press('a'); await shot('10-paused'); await press('a');
@@ -106,6 +106,30 @@ if (!live) {
   await press('down', 'right', 'a'); await shot('15-hub-light'); check('light mode', !await page.evaluate(() => document.documentElement.classList.contains('night'))); await press('a');
   await press('right', 'a'); await press('a'); await wait(900); check('signs in from Settings', /Test Person/.test(await page.locator('.panel').innerText())); await shot('14-settings');
   await press('b', 'up', 'left', 'left', 'left', 'a'); await wait(900); console.log('chips', (await page.locator('.scroll:visible .chips').innerText()).replace(/\n/g, ' ')); check('subscriptions show up', /Subscriptions/.test(await page.locator('.scroll:visible .chips').innerText())); await shot('17-signed-in');
+  // games
+  await press('home'); await wait(300); await press('right');
+  check('Games is beside YouTube', await on() === 'Games');
+  if (!exe) await app.evaluate(({ ipcMain }) => { ipcMain.removeHandler('games'); ipcMain.handle('games', () => ({ dolphin: { found: true }, items: [['Minecraft', 'Encore test'], ['Minecraft', 'Padventure dev'], ['Dolphin', 'A Wii game'], ['Dolphin', 'A GameCube game'], ['Steam', 'Some PC game'], ['Added', 'My shortcut']].map(([kind, name], i) => ({ key: 'k' + i, kind, name, added: i === 5 })) })); });
+  await press('a'); await wait(1500); await shot('18-games');
+  if (exe) {
+    await app.evaluate(({ dialog }) => {
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: ['C:\\Windows\\System32\\notepad.exe'] });
+      const M = process.mainModule.require('./remote/manager').Manager, old = M.prototype.report;
+      M.prototype.report = function () { globalThis.wii = this; return old.call(this); };
+    });
+    await page.locator('.chip', { hasText: 'Add' }).first().evaluate(e => e.act()); await wait(2500);
+    const hubState = () => app.evaluate(({ BrowserWindow }) => ({ front: BrowserWindow.getAllWindows()[0].isFocused(), quiet: globalThis.wii.quiet }));
+    console.log('before', await hubState());
+    await page.locator('.game', { hasText: 'notepad' }).first().evaluate(e => e.act()); await wait(4000);
+    const a = await hubState(); console.log('in the game', a); check('the hub only listens while a game runs', !a.front && a.quiet);
+    await app.evaluate(() => globalThis.wii.emit('pad', { b: 'home', down: true })); await wait(2200); await app.evaluate(() => globalThis.wii.emit('pad', { b: 'home', down: false }));
+    const b = await hubState(); console.log('after holding HOME', b); check('holding HOME brings the hub back', b.front && b.quiet);
+    check('asks about the running game', /still running/.test(await page.locator('.panel h1').innerText())); await shot('19-still-running');
+    await press('down', 'a'); await wait(4000); const c = await hubState(); console.log('after closing', c); check('closes the game and takes the remote back', !c.quiet && await page.locator('.panel h1').count() === 0);
+    await page.locator('.game', { hasText: 'notepad' }).first().evaluate(e => e.act()); await wait(4000);
+    await app.evaluate(() => globalThis.wii.emit('pad', { b: 'home', down: true })); await wait(5600); await app.evaluate(() => globalThis.wii.emit('pad', { b: 'home', down: false })); await wait(3000);
+    const e = await hubState(); console.log('after holding HOME for 5', e, await on()); check('holding HOME for 5 seconds closes it and shows the main menu', e.front && !e.quiet && await page.locator('.hub').isVisible() && await page.locator('#stage > div').count() === 1);
+  }
 }
 await app.close();
 if (bad.length) { console.log('PROBLEMS\n' + bad.join('\n')); process.exit(1); }

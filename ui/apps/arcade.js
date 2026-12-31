@@ -115,6 +115,7 @@ function pairs() {
   return s;
 }
 const ALL = [['snake', 'Snake', 'Eat, grow, and mind your tail', snake], ['bricks', 'Bricks', 'Knock down the wall. Works with tilt', bricks], ['targets', 'Targets', 'Shoot as many as you can. Made for tilt', targets], ['merge', 'Doubles', 'Slide equal numbers together', merge], ['four', 'Four in a row', 'Against the computer', () => connect(false)], ['four2', 'Four in a row for two', 'Take turns with one remote, or use two', () => connect(true)], ['pairs', 'Mii pairs', 'Find the faces that match, with your own Miis', pairs]];
+export const cabinets = ALL.map(([, name, , make]) => ({ name, kind: 'Arcade', open: () => go(make()) }));
 export default { id: 'arcade', name: 'Arcade', open: () => go({
   el: h('div.scroll', h('h1', 'Arcade'), h('div.shelf.games3', ALL.map(([id, name, about, make]) => { const n = h('small'), e = pick(`button.tile.game-${id}`, () => go(make()), h('b', name), h('small', about), n); e.n = n; e.key = id; return e; }))),
   legend: () => [['a', 'Play'], ['b', 'Back']],

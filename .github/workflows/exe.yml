@@ -25,6 +25,8 @@ jobs:
         run: node test/services.mjs
       - name: Walk through the built app with stand-in videos
         run: node test/shots.mjs shots/fake "dist/win-unpacked/Wii-mote.exe"
+      - name: Gets up after a crash and a damaged file
+        run: node test/crash.mjs "dist/win-unpacked/Wii-mote.exe"
       - name: Updates replace an old version
         env: { GH_TOKEN: "${{ github.token }}" }
         run: node test/update-windows.mjs

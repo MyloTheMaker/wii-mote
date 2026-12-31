@@ -18,6 +18,7 @@ export default function looks() {
       row('Home page', () => o.layout === 'tiles' ? 'Tiles' : 'Big YouTube', () => { o.layout = o.layout === 'tiles' ? 'big' : 'tiles'; }),
       row('Tiles in order of', () => o.sort === 'used' ? 'What you use most' : 'Your own order', () => { o.sort = o.sort === 'used' ? 'mine' : 'used'; }),
       row('Size of everything', () => SIZE.find(x => x[0] === o.size)?.[1], by => cycle(SIZE.map(x => x[0]), 'size', by)),
+      (() => { const e = pick('button.row', () => hub.ask('volume', 0), h('span', 'Volume of the PC'), h('em', '◀  Quieter or louder  ▶')); e.turn = by => hub.ask('volume', by); return e; })(),
       row('Sounds', () => o.sounds ? 'On' : 'Off', () => { o.sounds = !o.sounds; blip('choose'); }),
       row('Clock', () => o.clock24 ? '24 hours' : '12 hours', () => { o.clock24 = !o.clock24; }),
       row('Clock over the screen when nobody’s there', () => IDLE.find(x => x[0] === o.saver)?.[1], by => cycle(IDLE.map(x => x[0]), 'saver', by)),

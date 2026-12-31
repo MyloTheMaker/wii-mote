@@ -2,7 +2,8 @@ import looks from './look.js';
 import { account, signIn, signOut } from './youtube.js';
 import { S, h, pick, go, save, look, toast, now, update, updateText, install } from '../core.js';
 
-export default function settings(menu) {
+/** to: { menu, help, backup } open those pages */
+export default function settings(to) {
   const o = S.settings;
   const row = (name, said, act) => { const e = pick('button.row', () => { act(); e.lastChild.textContent = said(); save(); }, h('span', name), h('em', said())); e.said = said; return e; };
   const flip = k => () => { o[k] = !o[k]; };
@@ -31,7 +32,7 @@ export default function settings(menu) {
     pick('button.row', () => go(looks()), h('span', 'Look and sound'), h('em', 'Colours, background, home page, weather')),
     full,
     row('Play the next video by itself', () => o.autoplay ? 'On' : 'Off', flip('autoplay')),
-    pick('button.row', () => menu(), h('span', 'Main menu'), h('em', 'Tiles, their order, websites')),
+    pick('button.row', () => to.menu(), h('span', 'Main menu'), h('em', 'Tiles, their order, websites')),
     row('YouTube ads', () => o.quickads ? 'Silent, skipped at once' : 'As they are', flip('quickads')),
     row("Creators' own sponsor parts", () => o.sponsors ? 'Skipped' : 'Played', flip('sponsors')),
     auto,
@@ -40,7 +41,14 @@ export default function settings(menu) {
     row('Tilt speed', () => (SPEED.find(s => s[0] === o.speed) || SPEED[1])[1], () => { o.speed = SPEED[(SPEED.findIndex(s => s[0] === o.speed) + 1) % 3][0]; }),
     row('Tilt up and down', () => o.flip ? 'Reversed' : 'Normal', flip('flip')),
     row('Clear watch and search history', () => sure ? 'Press again to clear' : S.history.length || S.searches.length ? '' : 'Empty', () => { if (sure) { S.history = []; S.searches = []; toast('History cleared'); } sure = !sure && !!(S.history.length || S.searches.length); }),
-    updates), version);
+    pick('button.row', () => to.backup(), h('span', 'Backup'), h('em', 'Save it, bring it back, start over')),
+    updates,
+    pick('button.row', () => to.help(), h('span', 'Help'), h('em', "Buttons, what's new, problems"))), version);
+  // which screen, where there's more than one
+  hub.ask('screens').then(l => {
+    if (l.length < 2) return;
+    let i = Math.max(0, l.findIndex(x => x.on)); const e = pick('button.row', async () => { i = (i + 1) % l.length; e.lastChild.textContent = l[i].name; o.display = l[i].id; save(); await hub.ask('screen', l[i].id); }, h('span', 'Screen'), h('em', l[i].name)); full.after(e);
+  });
   const s = { el, updates() { news.textContent = updateText() || 'Look now'; } };
   s.updates();
   return s;

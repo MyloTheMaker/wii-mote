@@ -1,4 +1,5 @@
 'use strict';
+const keep = require('./keep');
 const fs = require('node:fs'), path = require('node:path'), { createHash, randomUUID } = require('node:crypto');
 
 /** What makes up a face, in the order Nintendo's Mii Studio wants it. Every one is a number from 0 up to the one here. */
@@ -42,8 +43,9 @@ function encode(data) { const d = clean(data); let last = 0, s = '00'; for (cons
 const POSES = ['normal', 'smile', 'anger', 'sorrow', 'surprise', 'blink', 'normal_open_mouth', 'smile_open_mouth'];
 class Miis {
   /** o: { fetch, dir, dolphin(): folders that may be Dolphin's } */
-  constructor(o) { this.o = o; this.file = path.join(o.dir, 'miis.json'); try { this.d = JSON.parse(fs.readFileSync(this.file, 'utf8')); } catch { this.d = {}; } this.d.own ||= []; this.d.me ||= null; }
-  save() { fs.mkdirSync(this.o.dir, { recursive: true }); fs.writeFileSync(this.file + '.new', JSON.stringify(this.d)); fs.renameSync(this.file + '.new', this.file); }
+  constructor(o) { this.o = o; this.file = path.join(o.dir, 'miis.json'); this.load(); }
+  load() { this.d = keep.read(this.file); this.d.own ||= []; this.d.me ||= null; }
+  save() { fs.mkdirSync(this.o.dir, { recursive: true }); keep.write(this.file, this.d); }
   dolphin() { for (const d of this.o.dolphin()) { let b; try { b = fs.readFileSync(path.join(d, 'shared2', 'menu', 'FaceLib', 'RFL_DB.dat')); } catch { continue; } const l = fromList(b); if (l.length) return l; } return []; }
   list() { return { own: this.d.own, dolphin: this.dolphin().map(m => ({ ...m, id: 'wii:' + m.id })), me: this.d.me }; }
   put({ id, name, data }) {

@@ -14,7 +14,7 @@ const app = await _electron.launch(exe ? { executablePath: exe, args: extra } : 
 const page = await app.firstWindow();
 const bad = [];
 page.on('pageerror', e => bad.push(e.message)); page.on('console', m => (m.type() === 'error' || m.text().startsWith('player')) && console.log('console:', m.text()));
-await page.waitForSelector('.hub');
+await page.waitForSelector('.panel h1');
 await app.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows().find(w => /:\d+\/$/.test(w.webContents.getURL())); w.setFullScreen(false); w.setContentSize(1280, 720); });
 if (!live) {
   await app.evaluate(({ ipcMain }) => {
@@ -45,6 +45,8 @@ const act = async (what, text) => page.locator(what + ':visible', text ? { hasTe
 const cards = () => page.locator('.grid:visible .card').count();
 
 await wait(1000);
+check('welcomes new people', /Welcome/.test(await page.locator('.panel h1').innerText())); await shot('00-welcome');
+await act('.row', 'What the buttons do'); await wait(200); await shot('00-buttons'); await press('b'); await press('b'); await wait(400);
 await shot('01-hub');
 check('starts on YouTube', await on() === 'YouTube');
 check('dark from the start', await page.evaluate(() => document.documentElement.classList.contains('night')));
@@ -134,7 +136,20 @@ if (!live) {
   // more tiles than fit: pages
   await press('home'); await wait(200); await act('.chip', 'Settings'); await act('.row', 'Main menu'); await wait(200); for (const n of ['Plex', 'PBS', 'TED', 'Odysee', 'NASA+']) await act('.row', n);
   await press('home'); await wait(500); await page.locator('.tiles .tile').nth(3).evaluate(e => e.dispatchEvent(new MouseEvent('click', { bubbles: false }))); for (let i = 0; i < 5; i++) await press('right'); await wait(400);
-  check('the home page has a second page', await page.locator('.dots i').count() === 2 && await page.locator('.dots i.on').evaluate(e => [...e.parentElement.children].indexOf(e)) === 1); await shot('39-page-two'); await press('b'); await wait(300); check('B goes back to the first', await page.locator('.tiles .tile').count() === 12);
+  check('the home page has a second page', await page.locator('.dots i').count() === 2 && await page.locator('.dots i.on').evaluate(e => [...e.parentElement.children].indexOf(e)) === 1); await shot('39-page-two'); await press('home'); await wait(300); check('HOME goes back to the first', await page.locator('.tiles .tile').count() === 12);
+  // options of a tile, searching everything, going to sleep, backups
+  const tiles = async () => (await page.locator('.tiles .tile').allInnerTexts());
+  await page.locator('.tile.tubi').evaluate(async e => (await import('/core.js')).focus(e, true));
+  await press('b'); await wait(200); check('B opens the options of a tile', await page.locator('.options:visible h1').innerText() === 'Tubi'); await act('.row', 'Keep at the front'); await act('.row', 'Colour'); await act('.row', 'Rename'); await wait(100); for (let i = 0; i < 4; i++) await press('b'); await page.keyboard.type('Films'); await press('plus'); await wait(200); await shot('50-options');
+  await press('b'); await wait(400); check('pinned and renamed', (await tiles())[0] === 'Films'); check('coloured', await page.locator('.tiles .tile').first().evaluate(e => getComputedStyle(e).backgroundColor) === 'rgb(36, 95, 158)'); await shot('51-pinned');
+  await press('home'); await press('2'); await wait(300); await page.keyboard.type('sn'); await wait(500); await shot('52-find'); check('finds an arcade game', /^Snake/.test(await page.locator('.tip:visible').first().innerText())); await page.keyboard.press('Enter'); await wait(400); check('and opens it', await page.locator('.cabinet:visible').count() === 1); await press('home'); await wait(300);
+  await act('.chip', 'Turn off'); await wait(200); await act('.row', 'Sleep by itself'); await act('.row', 'Sleep by itself'); await wait(300); await shot('53-sleep'); check('the timer runs', await page.evaluate(() => hub.ask('timer')) === 30); check('and stops', await page.evaluate(() => hub.ask('timer', 0)) === 0); await press('home'); await wait(300);
+  await act('.chip', 'Settings'); await wait(200); await act('.row', 'Help'); await wait(300); await shot('54-help'); await act('.row', "What's new"); await wait(200); await shot('55-news'); await press('b', 'b'); await act('.row', 'Backup'); await wait(200); await shot('56-backup');
+  const bak = path.join(os.tmpdir(), 'wm-backup.json'); await app.evaluate(({ dialog }, f) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath: f }); globalThis.wasOpen = dialog.showOpenDialog; dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [f] }); }, bak);
+  await wait(600); await act('.row', 'Save a backup'); await wait(400); check('saves a backup', /Backup saved/.test(await page.locator('#toast').innerText()));
+  await act('.row', 'Start over'); await act('.row', 'Start over'); await wait(2500); check('starting over is like new', /Welcome/.test(await page.locator('.panel h1').innerText())); await press('b'); await wait(300); check('nothing left', !(await tiles()).includes('Films'));
+  await act('.chip', 'Settings'); await wait(200); await act('.row', 'Backup'); await wait(500); await act('.row', 'Bring one back'); await wait(2500); check('the backup is back', (await tiles())[0] === 'Films'); await send('remotes', { remotes: [{ slot: 0, battery: 82, gyro: false }], problem: '' });
+  await app.evaluate(({ dialog }) => { dialog.showOpenDialog = globalThis.wasOpen; });
   // the new things
   await press('home'); await wait(300); await act('.chip', 'Settings'); await wait(150); await act('.row', 'Look and sound'); await wait(200); await press('right', 'right'); await shot('40-look'); check('another colour', await page.evaluate(() => document.documentElement.style.getPropertyValue('--led')) === '#6fd97a'); await press('left', 'left', 'home'); await wait(300);
   await app.evaluate(({ ipcMain }) => { for (const [n, f] of [['phone', () => ({ on: true, url: 'http://192.168.1.20:47810/0123456789abcdef0123', code: 'data:image/svg+xml;base64,' + btoa('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><rect width="9" height="9" fill="#fff"/><path d="M1 1h3v3H1zM5 1h3v3H5zM1 5h3v3H1zM6 6h1v2H6z"/></svg>') })]]) { ipcMain.removeHandler(n); ipcMain.handle(n, f); } });
@@ -156,6 +171,7 @@ if (!live) {
   await page.locator('.chip:visible', { hasText: 'Retro games' }).evaluate(e => e.act()); await wait(700); await shot('38-retro'); check('retro games', await page.locator('.game:visible').count() === 4); await press('b'); await wait(400);
   await page.locator('.chip:visible', { hasText: 'Homebrew' }).evaluate(e => e.act()); await wait(700); check('shows homebrew', await page.locator('.brew').count() === 3); await shot('21-homebrew'); await press('a'); await wait(300); await shot('22-one'); check('offers the download', /Download/.test(await page.locator('.panel:visible').innerText())); await press('b', 'b', 'b'); await wait(500);
   if (exe) {
+    const w = await page.evaluate(async () => { const l = await hub.ask('screens'); await hub.ask('volume', 1); await hub.ask('volume', -1); await hub.ask('screen', l[0].id); return l; }); console.log('screens', JSON.stringify(w)); check('volume and screens', w.length > 0 && w.some(x => x.on));
     await app.evaluate(({ dialog }) => {
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: ['C:\\Windows\\System32\\notepad.exe'] });
       const M = process.mainModule.require('./remote/manager').Manager, old = M.prototype.report;

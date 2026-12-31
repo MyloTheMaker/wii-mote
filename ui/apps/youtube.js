@@ -161,7 +161,7 @@ function search() {
     },
   };
 }
-function results(q) {
+export function results(q) {
   const g = grid();
   return {
     el: h('div.scroll', h('h1', q), g.el),

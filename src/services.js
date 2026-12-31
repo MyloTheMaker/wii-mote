@@ -40,13 +40,16 @@ function windows() {
   const post = f('PostMessageW', 'int', 'int64', 'uint32', 'uint64', 'int64'), raise = f('SetForegroundWindow', 'int', 'int64');
   const code = f('MapVirtualKeyW', 'uint32', 'uint32', 'uint32');
   const scan = f('VkKeyScanW', 'int16', 'uint16');
+  const stay = require('koffi').load('kernel32.dll').func('__stdcall', 'SetThreadExecutionState', 'uint32', ['uint32']);
   return {
     /** Types a letter the way this keyboard's own layout makes it. */
     type(c) { const v = scan(c.charCodeAt(0)); if (v === -1) return; const m = [[1, 0x10], [2, 0x11], [4, 0x12]].filter(([b]) => v >> 8 & b).map(x => x[1]); for (const k of m) keybd(k, 0, 0, 0); keybd(v & 255, 0, 0, 0); keybd(v & 255, 0, 2, 0); for (const k of m.reverse()) keybd(k, 0, 2, 0); },
     /** A key that stays down until it's let go, the way games want it */
     hold(k, down) { const x = [0x25, 0x26, 0x27, 0x28].includes(k) ? 1 : 0; keybd(k, code(k, 0) & 255, x | (down ? 0 : 2), 0); },
-    key: k => { const x = [0x25, 0x26, 0x27, 0x28, 0xA6, 0xAE, 0xAF].includes(k) ? 1 : 0; keybd(k, 0, x, 0); keybd(k, 0, x | 2, 0); },
+    key: k => { const x = [0x25, 0x26, 0x27, 0x28, 0xA6, 0xAD, 0xAE, 0xAF].includes(k) ? 1 : 0; keybd(k, 0, x, 0); keybd(k, 0, x | 2, 0); },
     click: () => { mouse(2, 0, 0, 0, 0); mouse(4, 0, 0, 0, 0); }, wheel: n => mouse(0x800, 0, 0, n, 0), to: f('SetCursorPos', 'int', 'int', 'int'),
+    /** Tells Windows that somebody's there. It doesn't count remotes by itself, and would turn the screen off. */
+    awake: () => { stay(3); },
     front: () => pid(front()), owner: pid, raise, frontWindow: front, alive: h => alive(h) !== 0,
     /** Windows doesn't like programs that come forward by themselves. It allows it for one that shares its input with the one in front. */
     bring(h) {

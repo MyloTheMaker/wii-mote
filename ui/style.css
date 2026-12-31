@@ -192,3 +192,9 @@ body.bare { background: #000; }
 #pointer::before { content: ""; position: absolute; width: 2.4rem; height: 2.4rem; margin: -1.2rem; border-radius: 50%; border: .3rem solid var(--led); background: rgb(255 255 255 / .35); box-shadow: 0 0 0 .12rem #fff, 0 .2rem .8rem rgb(0 0 0 / .4); }
 #pointer::after { content: ""; position: absolute; width: .5rem; height: .5rem; margin: -.25rem; border-radius: 50%; background: var(--led); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } .busy #leds i { animation-duration: 2s; } }
+
+/* help, options, search */
+.table { display: grid; grid-template-columns: 1.5fr 1fr 1.2fr .7fr; background: var(--card); border-radius: 1.4rem; padding: 1rem 1.6rem; gap: .55rem 1.4rem; font-size: 1.1rem; max-width: none; } .table span { color: var(--soft); } .table > :nth-child(-n+4) { font-weight: 800; color: var(--ink); }
+.panel ul { font-size: 1.25rem; padding-left: 1.4rem; display: grid; gap: .6rem; }
+.options h1 { border-left: 1.2rem solid var(--tone); padding-left: 1rem; border-radius: .3rem; margin-left: -.2rem; }
+.tip.two { display: grid; } .tip.two span { overflow: hidden; text-overflow: ellipsis; } .tip.two small { color: var(--soft); font-size: .95rem; }

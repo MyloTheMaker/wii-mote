@@ -18,10 +18,10 @@ Turn on Bluetooth, open **Wii Remote** in the hub, choose **Connect** and press 
 |---|---|---|
 | D-pad | Move | Left/right: skip 10 seconds, hold for more. Up/down: more buttons and videos |
 | A | Choose | Play or pause, skip an ad once YouTube allows it |
-| B | Back | Back |
+| B | Back. On a tile of the home page: its options | Back |
 | + and − | Page up and down | Volume |
 | 1 | Tilt on or off. Hold to centre the pointer | |
-| 2 | Search | |
+| 2 | Search everything. In YouTube: search there | |
 | HOME | The hub. In a game: hold it to come back | The hub |
 
 On a keyboard: arrows, Enter, Escape, + and −, 1, 2, Home. F11 switches full screen.
@@ -38,6 +38,8 @@ On a keyboard: arrows, Enter, Escape, + and −, 1, 2, Home. F11 switches full s
 ## Home page
 
 Tiles in pages of twelve, the ones you use most first: apps, services, websites and the games you play. *Settings > Look and sound* switches to your own order or to the big YouTube tile, and has colours, backgrounds (a picture of yours, too), sizes, sounds, the weather (from [Open-Meteo](https://open-meteo.com)) and the clock that covers the screen when nobody's there.
+
+**B on a tile** keeps it at the front, renames it, colours it or takes it off.
 
 ## Arcade
 
@@ -82,12 +84,15 @@ While any other game runs, Wii-mote leaves the remote alone and only listens, so
 
 - **Main menu:** *Settings > Main menu* hides tiles and adds websites of your own, which open like the other services.
 - **YouTube:** *Save* keeps a video for later under *Saved*. The *sleep timer* stops the video after a while.
-- **Turn off** closes the app, puts the PC to sleep or shuts it down.
+- **Turn off** closes the app, puts the PC to sleep, restarts it or shuts it down. *Sleep by itself* does it after a while, also while a game or a film is on. Any button in the last minute stops it.
+- **Screen:** with more than one, *Settings > Screen* chooses where Wii-mote opens.
+- **Backup:** *Settings > Backup* saves settings, tiles, the list of games, Miis and history as a file, brings one back, or starts over. The file isn't encrypted, so mind who gets it.
+- **Problems:** *Settings > Help* has the buttons, the problem log and a link to report something. The log only has errors, and nothing is sent by itself.
 - The remote gives a tiny rumble when the choice moves. *Settings* can turn it off.
 
 ## Working on it
 
-`npm install`, `npm start`, `npm test`. Every push to `main` builds the .exe and publishes a release.
+`npm install`, `npm start`, `npm test`. What an update brings goes at the end of `ui/news.js` and is shown once. Every push to `main` builds the .exe and publishes a release.
 
 To add an app, make a file in `ui/apps/` that exports `{ id, name, open() }` and put it in `APPS` in `ui/app.js`.
 

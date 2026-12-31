@@ -29,3 +29,10 @@ export function think(b, me, deep = 5) { let at = -1, top = -Infinity; for (cons
 const HALF = 14 * 864e5;
 export const fade = (u, now) => u ? u.s * .5 ** ((now - u.at) / HALF) : 0;
 export const used = (u, now) => ({ s: fade(u, now) + 1, at: now });
+
+/** What fits what was typed: names that start with it first, then words that do, then anywhere. */
+export function match(l, q) {
+  const flat = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase(), t = flat(q.trim()); if (!t) return [];
+  const rank = x => { const n = flat(x.name), i = n.indexOf(t); return i === 0 ? 0 : i > 0 ? /[\p{L}\p{N}]/u.test(n[i - 1]) ? 2 : 1 : t.split(/\s+/).every(w => n.includes(w)) ? 3 : 9; };
+  return l.map(x => [rank(x), x]).filter(x => x[0] < 9).sort((a, b) => a[0] - b[0] || a[1].name.length - b[1].name.length).map(x => x[1]);
+}

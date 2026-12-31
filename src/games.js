@@ -2,6 +2,7 @@
 const fs = require('node:fs'), path = require('node:path');
 const { spawn, execFileSync } = require('node:child_process');
 
+const keep = require('./keep');
 const { EMULATORS, SYSTEM, which, FILES } = require('./emulators');
 const DISC = ['.iso', '.gcm', '.gcz', '.ciso', '.wbfs', '.wia', '.rvz', '.wad', '.tgc', '.dol', '.elf'];
 /** Where a disc's own header sits in each kind of file. The others are squeezed together, header and all. */
@@ -30,8 +31,9 @@ function registry(key, value) {
 class Games {
   /** o: { homebrew, home: the user's folder, file: where the list is kept, env, documents, open(file or address), started(child) } */
   // o.pc: the free games for the PC
-  constructor(o) { this.o = { env: process.env, ...o }; this.found = new Map(); try { this.d = JSON.parse(fs.readFileSync(o.file, 'utf8')); } catch { this.d = {}; } this.d.added ||= []; this.d.played ||= {}; this.d.apps ||= {}; this.d.folders ||= []; }
-  save() { fs.writeFileSync(this.o.file, JSON.stringify(this.d)); }
+  constructor(o) { this.o = { env: process.env, ...o }; this.found = new Map(); this.load(); }
+  load() { this.d = keep.read(this.o.file); this.d.added ||= []; this.d.played ||= {}; this.d.apps ||= {}; this.d.folders ||= []; }
+  save() { keep.write(this.o.file, this.d); }
   /** A program: the one somebody pointed at, or in the usual places. */
   app(id, ...usual) {
     if (there(this.d.apps[id])) return this.d.apps[id];

@@ -1,6 +1,13 @@
 import { S, h, pick, start, go, save, look, toast, shortcut, pads, gamepads, install, update, updateText, focus, move, current, blip, now } from './core.js';
 import { fade, used } from './games.mjs';
-import arcade from './apps/arcade.js';
+import arcade, { cabinets } from './apps/arcade.js';
+import options, { TONES } from './apps/tile.js';
+import find from './apps/find.js';
+import welcome from './apps/welcome.js';
+import help, { news, buttons } from './apps/help.js';
+import looks from './apps/look.js';
+import backup from './apps/backup.js';
+import NEWS from './news.js';
 import youtube, { card } from './apps/youtube.js';
 import games, { steam, tile, play } from './apps/games.js';
 import miis, { showMe } from './apps/miis.js';
@@ -25,10 +32,11 @@ const use = a => { S.used[a.key || a.id] = used(S.used[a.key || a.id], Date.now(
 function collect() {
   const o = S.settings, t = Date.now(), l = [...APPS.filter(shown), ...sites(openSite)].map((a, i) => ({ ...a, key: a.key || a.id, i }));
   const mine = (x, y) => { const p = o.order.indexOf(x.key), q = o.order.indexOf(y.key); return (p < 0 ? 1e3 + x.i : p) - (q < 0 ? 1e3 + y.i : q); };
-  if (o.layout !== 'tiles') return l.sort(mine);
-  const g = played.map(x => ({ id: 'played', key: x.key, name: x.name, pic: x.pic, tall: x.kind === 'Dolphin', i: 500, score: fade(x.used, t), open: () => play(x) }));
+  const front = x => { const i = o.pins.indexOf(x.key); return i < 0 ? 1e3 : i; }, pinned = l => l.sort((x, y) => front(x) - front(y));
+  if (o.layout !== 'tiles') return pinned(l.sort(mine));
+  const g = played.filter(x => !(o.gone[x.key] > x.played)).map(x => ({ id: 'played', key: x.key, name: x.name, pic: x.pic, tall: x.kind === 'Dolphin', i: 500, score: fade(x.used, t), open: () => play(x) }));
   // YouTube, Games and the like keep a small head start, so the page isn't empty of them at first
-  return o.sort === 'used' ? [...l, ...g].sort((x, y) => (y.score ?? fade(S.used[y.key], t)) - (x.score ?? fade(S.used[x.key], t)) || mine(x, y)) : [...l.sort(mine), ...g];
+  return pinned(o.sort === 'used' ? [...l, ...g].sort((x, y) => (y.score ?? fade(S.used[y.key], t)) - (x.score ?? fade(S.used[x.key], t)) || mine(x, y)) : [...l.sort(mine), ...g]);
 }
 const art = a => {
   if (a.id === 'youtube') { const v = S.history[0]; return v && h('img.art', { src: `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`, alt: '', onerror: e => e.target.remove() }); }
@@ -37,10 +45,10 @@ const art = a => {
 function draw(force) {
   const o = S.settings; all = collect();
   const big = o.layout !== 'tiles', pages = big ? 1 : Math.max(1, Math.ceil(all.length / PER)); page = Math.min(page, pages - 1);
-  const l = big ? all : all.slice(page * PER, page * PER + PER), is = JSON.stringify([big, page, pages, l.map(a => a.key), S.history[0]?.id]);
+  const l = big ? all : all.slice(page * PER, page * PER + PER), is = JSON.stringify([big, page, pages, l.map(a => [a.key, o.names[a.key], o.tones[a.key]]), S.history[0]?.id]);
   if (is === drawn && !force) return;
   drawn = is; tiles.classList.toggle('even', !big);
-  tiles.replaceChildren(...l.map(a => { const e = pick(`button.tile.${a.id}`, () => { at = a.key; use(a); }, big ? '' : art(a), h('b', a.name)); e.key = a.key; if (!big && e.querySelector('.art')) e.classList.add('pictured'); return e; }));
+  tiles.replaceChildren(...l.map(a => { const e = pick(`button.tile.${a.id}`, () => { at = a.key; use(a); }, big ? '' : art(a), h('b', o.names[a.key] || a.name)); e.key = a.key; e.app = a; if (o.tones[a.key]) e.style.setProperty('--tone', TONES[o.tones[a.key]][1]); if (!big && e.querySelector('.art')) e.classList.add('pictured'); return e; }));
   tiles.style.setProperty('--rows', big ? Math.max(2, Math.ceil((l.length + (o.hidden.includes('youtube') ? 0 : 3)) / 6)) : 3);
   dots.replaceChildren(...(pages > 1 ? Array.from({ length: pages }, (_, i) => h(i === page ? 'i.on' : 'i')) : []));
   showMe();
@@ -68,14 +76,15 @@ const hubScreen = {
     tiles, dots,
     h('div.chips',
       pick('button.chip', () => go(remote()), 'Remotes ', says),
-      dark, pick('button.chip', () => go(settings(() => go(menu(APPS, shown)))), 'Settings'), fresh, pick('button.chip', () => go(power()), 'Turn off')),
+      dark, pick('button.chip', () => go(prefs()), 'Settings'), fresh, pick('button.chip', () => go(power()), 'Turn off')),
     recent, again),
-  legend: () => [['a', 'Choose'], ['2', 'Search'], ...(all.length > PER && S.settings.layout === 'tiles' ? [['minus', 'Next page'], ['plus', 'Page before']] : [])],
+  legend: () => [['a', 'Choose'], ['b', 'Options'], ['2', 'Search'], ...(all.length > PER && S.settings.layout === 'tiles' ? [['minus', 'Next page'], ['plus', 'Page before']] : [])],
   pad(b, again) {
     const tile = current()?.parentElement === tiles, paged = S.settings.layout === 'tiles';
     if (tile && paged && (b === 'left' || b === 'right')) { if (!move(b) && !again) turn(b === 'right' ? 1 : -1); return true; }
     if (paged && (b === 'plus' || b === 'minus')) { if (!again) turn(b === 'minus' ? 1 : -1); return true; }
-    if ((b === 'b' || b === 'home') && page) { page = 0; at = ''; draw(true); focus(tiles.firstChild, true); }
+    if (b === 'b' && tile) { if (!again) { at = current().key; go(options(current().app, use)); } return true; }
+    if (b === 'home' && page) { page = 0; at = ''; draw(true); focus(tiles.firstChild, true); }
     return b === 'b' || b === 'home';
   },
   remotes() { const r = pads().remotes[0], n = gamepads().length; says.textContent = r ? r.battery >= 0 ? `${r.battery}%` : 'connected' : n ? `${n} connected` : 'none yet'; },
@@ -89,7 +98,14 @@ const hubScreen = {
     recent.replaceChildren(...(l.length ? [h('h2', 'Keep watching'), h('div.grid', l.map(v => card(v)))] : []));
   },
 };
-shortcut({ 2: () => APPS.find(a => a.find)?.find() });
+const prefs = () => settings({ menu: () => go(menu(APPS, shown)), help: () => go(help(welcome)), backup: () => go(backup()) });
+/** Everything the search can lead to, besides games */
+const places = () => [
+  ...[...APPS, ...sites(openSite)].map(a => ({ name: S.settings.names[a.key || a.id] || a.name, kind: a.group || (a.id === 'site' ? 'Website' : 'App'), open: () => use(a) })), ...cabinets,
+  ...[['Settings', prefs], ['Look and sound: colours, background, weather', looks], ['Remotes and controllers', remote], ['Main menu and websites', () => menu(APPS, shown)], ['Backup', backup], ['Help', () => help(welcome)], ['What the buttons do', buttons], ['Turn off, restart, sleep', power]].map(([name, make]) => ({ name, kind: 'Settings', open: () => go(make()) }))];
+shortcut({ 2: () => { if (now().bare) return; if (now() === hubScreen) go(find(places())); else youtube.find(); } });
 
-await start();
+const first = await start();
 go(hubScreen);
+if (first) go(welcome());
+else if (!S.settings.met || S.settings.news < NEWS.length) { S.settings.met = true; go(news()); }

@@ -20,15 +20,19 @@ export function h(what, ...rest) {
 export const pick = (what, act, ...rest) => { const e = h(what, { tabIndex: -1 }, ...rest); e.dataset.f = ''; e.act = act; return e; };
 
 // ---- what it remembers
-export const S = { settings: { fullscreen: true, dark: true, style: 'pointer', speed: 1, flip: false, autoplay: true, volume: 80, quickads: true, sponsors: true, rumble: true, sites: [], hidden: [], extra: [], order: [], layout: 'tiles', sort: 'used', accent: 0, back: 'glow', wall: '', size: 1, sounds: true, clock24: false, saver: 10, city: null, swapAB: false, phone: false }, used: {}, scores: {}, later: [], history: [], follows: [], searches: [] };
+export const S = { settings: { fullscreen: true, dark: true, style: 'pointer', speed: 1, flip: false, autoplay: true, volume: 80, quickads: true, sponsors: true, rumble: true, sites: [], hidden: [], extra: [], order: [], layout: 'tiles', sort: 'used', accent: 0, back: 'glow', wall: '', size: 1, sounds: true, clock24: false, saver: 10, city: null, swapAB: false, phone: false, pins: [], names: {}, tones: {}, gone: {}, met: false, news: 0 }, used: {}, scores: {}, later: [], history: [], follows: [], searches: [] };
 let saving;
-export const save = () => { clearTimeout(saving); saving = setTimeout(() => hub.ask('save', S), 400); };
+let shut = false;
+/** Before everything is read anew: nothing old may be written over it. */
+export const stopSaving = () => { shut = true; clearTimeout(saving); };
+export const save = () => { if (shut) return; clearTimeout(saving); saving = setTimeout(() => hub.ask('save', S), 400); };
 export async function start() {
   const d = await hub.ask('load');
   Object.assign(S.settings, d.settings);
   for (const k of ['used', 'scores']) if (d[k] && typeof d[k] === 'object') S[k] = d[k];
   for (const k of ['history', 'follows', 'searches', 'later']) if (Array.isArray(d[k])) S[k] = d[k];
   look(); weather();
+  return !d.settings;
 }
 const ACCENT = [['#0f9ade', '#4cc2ff'], ['#0b8f86', '#3fd6c8'], ['#2f8f3a', '#6fd97a'], ['#a87900', '#ffd23f'], ['#c75f00', '#ff9f45'], ['#cf2f3a', '#ff7a80'], ['#c43484', '#ff86c4'], ['#7a4bd0', '#b99aff']];
 export function look() {
@@ -81,6 +85,7 @@ function swap(old, s) {
   legend();
 }
 export function go(s) { const old = now(); stack.push(s); swap(old, s); }
+addEventListener('offline', () => toast('No internet right now')); addEventListener('online', () => { toast('The internet is back'); weather(); });
 export function back() { if (stack.length < 2) return; blip('back'); const old = stack.pop(); swap(old, now()); old.el.remove(); }
 export function home() { while (stack.length > 2) { const s = stack.splice(-2, 1)[0]; s.el.remove(); } back(); }
 

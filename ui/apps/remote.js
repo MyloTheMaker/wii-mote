@@ -1,6 +1,6 @@
 import { S, h, pick, go, save, pads, gamepads, focus, motion, setMotion, toast, now } from '../core.js';
 
-function wii() {
+export function wii() {
   const say = h('p.big'), list = h('div.rows'), steps = h('ol', h('li', 'Take the cover off the back of the remote.'), h('li', 'Choose “Connect” below.'), h('li', 'Press the red SYNC button next to the batteries.'));
   let working = false;
   const connect = pick('button.row', async () => {
@@ -35,7 +35,7 @@ function wii() {
 }
 
 // ---- a phone
-function phone() {
+export function phone() {
   const img = h('img.code', { alt: 'Code to scan with the phone' }), url = h('p.big'), rows = h('div.rows');
   const s = {
     el: h('div.panel.scroll.phone', h('div', h('h1', 'Phone'), h('p.big', 'Scan the code with the camera of a phone on the same Wi-Fi. If Windows asks, let Wii-mote through on private networks.'), rows), h('div', img, url)),

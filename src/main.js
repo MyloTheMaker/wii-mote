@@ -14,6 +14,8 @@ const { Homebrew } = require('./homebrew');
 const { repair } = require('./shortcuts');
 const { Phone } = require('./phone');
 const { Updater } = require('./update');
+const keep = require('./keep');
+const { Log } = require('./log');
 
 // Right after an update the old one may still be on its way out, so wait for it.
 let mine = app.requestSingleInstanceLock();
@@ -28,8 +30,13 @@ let win, wii, origin, services, probe, login, hint, phone, games, homebrew, retr
 
 // ---- what it remembers
 const file = () => path.join(app.getPath('userData'), 'wii-mote.json');
-const load = () => { try { return JSON.parse(fs.readFileSync(file(), 'utf8')); } catch { return {}; } };
-function save(data) { const f = file(); fs.writeFileSync(f + '.new', JSON.stringify(data)); fs.renameSync(f + '.new', f); }
+const load = () => keep.read(file());
+const save = data => keep.write(file(), data);
+// ---- when something breaks: write it down and go on
+const log = new Log(path.join(app.getPath('userData'), 'problems.txt'), app.getPath('home'));
+process.on('uncaughtException', e => { console.error(e); log.add(e); });
+process.on('unhandledRejection', e => { console.error(e); log.add(e); });
+app.on('child-process-gone', (_, d) => { if (d.reason !== 'clean-exit' && d.reason !== 'killed') log.add(`${d.type} ${d.name || ''} ended: ${d.reason}`); });
 
 // ---- the pages. They come from a small local server, because YouTube's player refuses pages that are plain files (error 153).
 const UI = path.join(__dirname, '..', 'ui');
@@ -54,7 +61,9 @@ function serve() {
 const youtube = u => { try { const h = new URL(u); return h.protocol === 'https:' && /(^|\.)(youtube|google)\.com$/.test(h.hostname); } catch { return false; } };
 function open() {
   settings = load().settings || {};
+  const at = screen.getAllDisplays().find(d => d.id === settings.display)?.workArea;
   win = new BrowserWindow({
+    ...(at ? { x: at.x + Math.max(0, Math.round((at.width - 1280) / 2)), y: at.y + Math.max(0, Math.round((at.height - 720) / 2)) } : {}),
     width: 1280, height: 720, minWidth: 800, minHeight: 500, show: false, title: 'Wii-mote', backgroundColor: settings.dark === false ? '#e6ebee' : '#12191f', autoHideMenuBar: true,
     fullscreen: settings.fullscreen !== false,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, webviewTag: true, autoplayPolicy: 'no-user-gesture-required', backgroundThrottling: false },
@@ -67,6 +76,9 @@ function open() {
   const tell = () => send('window', { fullscreen: win.isFullScreen() });
   win.on('enter-full-screen', tell); win.on('leave-full-screen', tell);
   const w = win.webContents;
+  const falls = [];
+  w.on('render-process-gone', (_, d) => { log.add(`The window ended: ${d.reason}`); if (d.reason === 'clean-exit') return; falls.push(Date.now()); if (falls.filter(t => Date.now() - t < 60e3).length < 4) setTimeout(() => { if (!win.isDestroyed()) w.reload(); }, 500); });
+  w.on('console-message', e => { if (e.level === 'error' && String(e.sourceId || '').startsWith(origin)) log.add(`${e.message} (${path.basename(e.sourceId)}:${e.lineNumber})`); });
   w.on('will-navigate', (e, u) => { if (new URL(u).origin !== origin) e.preventDefault(); });
   w.on('before-input-event', (e, i) => { if (i.type === 'keyDown' && i.key === 'F11') { win.setFullScreen(!win.isFullScreen()); e.preventDefault(); } });
   w.on('will-attach-webview', (e, prefs, params) => {
@@ -100,15 +112,60 @@ answer('fullscreen', on => win.setFullScreen(!!on));
 const itself = () => ({ path: process.env.PORTABLE_EXECUTABLE_FILE || process.execPath });
 answer('autostart', on => { if (process.platform !== 'win32' || !app.isPackaged) return false; if (on !== undefined) app.setLoginItemSettings({ ...itself(), openAtLogin: !!on }); return app.getLoginItemSettings(itself()).openAtLogin; });
 answer('buzz', ms => wii && wii.buzz(+ms || 0));
-answer('power', what => {
+const power = what => {
   if (process.platform !== 'win32') return;
   if (what === 'sleep') require('koffi').load('powrprof.dll').func('__stdcall', 'SetSuspendState', 'uint8', ['uint8', 'uint8', 'uint8']).async(0, 0, 0, () => {});
+  if (what === 'again') execFile('shutdown', ['/r', '/t', '3'], { windowsHide: true }, () => app.quit());
   if (what === 'off') execFile('shutdown', ['/s', '/t', '3'], { windowsHide: true }, () => app.quit());
+};
+answer('power', power);
+// ---- the PC goes to sleep by itself, whatever is on the screen
+let bed = 0, warned = false;
+answer('timer', m => { if (m !== undefined) { bed = +m > 0 ? Date.now() + Math.min(600, +m) * 60e3 : 0; warned = false; } return bed ? Math.max(1, Math.round((bed - Date.now()) / 60e3)) : 0; });
+setInterval(() => {
+  if (!bed) return; const left = bed - Date.now();
+  if (left < -120e3) { bed = 0; return; } // it slept through that, somebody woke it
+  if (left <= 0) { bed = 0; power('sleep'); } else if (left <= 60e3 && !warned) { warned = true; tell('The PC goes to sleep in a minute. Press any button to keep it on'); }
+}, 1000);
+answer('volume', by => { if (w32) for (let i = 0; i < (by ? 2 : 1); i++) w32.key(by > 0 ? 0xAF : by < 0 ? 0xAE : 0xAD); });
+// ---- which screen
+answer('screens', () => { const here = screen.getDisplayMatching(win.getBounds()).id; return screen.getAllDisplays().map((d, i) => ({ id: d.id, on: d.id === here, name: `${d.label || 'Screen ' + (i + 1)}, ${Math.round(d.size.width * d.scaleFactor)} × ${Math.round(d.size.height * d.scaleFactor)}` })); });
+answer('screen', id => {
+  const d = screen.getAllDisplays().find(x => x.id === id); if (!d) return;
+  const full = win.isFullScreen(), a = d.workArea, go = () => { win.setBounds({ x: a.x + Math.max(0, Math.round((a.width - 1280) / 2)), y: a.y + Math.max(0, Math.round((a.height - 720) / 2)), width: Math.min(1280, a.width), height: Math.min(720, a.height) }); if (full) setTimeout(() => win.setFullScreen(true), 150); };
+  if (full) { win.once('leave-full-screen', () => setTimeout(go, 100)); win.setFullScreen(false); } else go();
+});
+// ---- everything it remembers, as a file
+answer('backup', async () => {
+  const r = await dialog.showSaveDialog(win, { title: 'Save a backup', defaultPath: path.join(app.getPath('documents'), `Wii-mote backup ${new Date().toISOString().slice(0, 10)}.json`), filters: [{ name: 'Wii-mote backup', extensions: ['json'] }] });
+  if (r.canceled) return '';
+  try { fs.writeFileSync(r.filePath, keep.pack({ main: load(), games: games.d, miis: miis.d })); return 'Backup saved'; } catch (e) { return `That didn't work: ${e.message}`; }
+});
+answer('restore', async () => {
+  const r = await dialog.showOpenDialog(win, { title: 'Bring back a backup', properties: ['openFile', 'dontAddToRecent'], filters: [{ name: 'Wii-mote backup', extensions: ['json'] }] });
+  if (r.canceled) return '';
+  try {
+    const d = fs.statSync(r.filePaths[0]).size < 2e8 && keep.unpack(fs.readFileSync(r.filePaths[0], 'utf8'));
+    if (!d) return "That isn't a backup from Wii-mote";
+    // Its screen and the phones that may in belong to the PC it came from.
+    const { display, phone: p, wall, ...s } = d.main.settings; d.main.settings = { ...s, display: settings.display, phone: settings.phone, wall: settings.wall || '', ...(s.back === 'picture' && !settings.wall ? { back: 'glow' } : {}) };
+    save(d.main); settings = d.main.settings; Object.assign(games.d, d.games); games.save(); games.load(); Object.assign(miis.d, d.miis); miis.save(); miis.load();
+    return 'ok';
+  } catch (e) { return `That didn't work: ${e.message}`; }
+});
+answer('reset', () => { settings = { met: false }; phone.stop(); save({}); });
+answer('report', what => {
+  if (what === 'log') { if (!fs.existsSync(log.file)) fs.writeFileSync(log.file, 'No problems so far.\n'); shell.showItemInFolder(log.file); return; }
+  shell.openExternal('https://github.com/MyloTheMaker/wii-mote/issues/new?' + new URLSearchParams({ body: `What happened:\n\n\nWhat did you expect:\n\n\nWii-mote ${app.getVersion()}, Windows ${require('node:os').release()}` }));
 });
 answer('quit', () => app.quit());
 answer('aim', on => wii && wii.aim(!!on));
 answer('remotes', () => wii ? wii.state() : { remotes: [], problem: '' });
 answer('version', () => app.getVersion());
+// A game played with a remote looks to Windows like nobody's there. Four hours without a button from us, and it may think so.
+let heard = 0, poked = 0;
+function someone() { heard = Date.now(); if (warned) { bed = 0; warned = false; tell('The PC stays on'); } if (w32 && heard - poked > 20e3) { poked = heard; w32.awake(); } }
+setInterval(() => { if (!w32 || !win || win.isDestroyed() || !game || win.isFocused() || Date.now() - heard > 4 * 3600e3) return; if (!['Progman', 'WorkerW'].includes(w32.called(w32.frontWindow()))) w32.awake(); }, 30e3);
 
 /** Looks into the embedded player: its public interface says nothing about ads or captions. */
 answer('player', async what => {
@@ -374,6 +431,7 @@ let holding, closing;
 /** Every button of every remote comes through here. from: 'wii', 'phone' or 'pad' (Xbox, PlayStation and so on) */
 function route(p, from) {
   if (!win || win.isDestroyed()) return;
+  if (p.down) someone();
   const front = win.isFocused();
   if (p.b === 'start') { if (!front && !services.active) return; p = { ...p, b: 'home' }; }
   // In somebody else's game a controller belongs to the game.

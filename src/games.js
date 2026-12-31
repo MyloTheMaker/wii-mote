@@ -2,6 +2,7 @@
 const fs = require('node:fs'), path = require('node:path');
 const { spawn, execFileSync } = require('node:child_process');
 
+const { EMULATORS, SYSTEM, which, FILES } = require('./emulators');
 const DISC = ['.iso', '.gcm', '.gcz', '.ciso', '.wbfs', '.wia', '.rvz', '.wad', '.tgc', '.dol', '.elf'];
 /** Where a disc's own header sits in each kind of file. The others are squeezed together, header and all. */
 const HEADER = { '.iso': 0, '.gcm': 0, '.wbfs': 0x200, '.ciso': 0x8000, '.rvz': 0x58, '.wia': 0x58 };
@@ -29,7 +30,7 @@ function registry(key, value) {
 class Games {
   /** o: { homebrew, home: the user's folder, file: where the list is kept, env, documents, open(file or address), started(child) } */
   // o.pc: the free games for the PC
-  constructor(o) { this.o = { env: process.env, ...o }; this.found = new Map(); try { this.d = JSON.parse(fs.readFileSync(o.file, 'utf8')); } catch { this.d = {}; } this.d.added ||= []; this.d.played ||= {}; this.d.apps ||= {}; }
+  constructor(o) { this.o = { env: process.env, ...o }; this.found = new Map(); try { this.d = JSON.parse(fs.readFileSync(o.file, 'utf8')); } catch { this.d = {}; } this.d.added ||= []; this.d.played ||= {}; this.d.apps ||= {}; this.d.folders ||= []; }
   save() { fs.writeFileSync(this.o.file, JSON.stringify(this.d)); }
   /** A program: the one somebody pointed at, or in the usual places. */
   app(id, ...usual) {
@@ -115,21 +116,39 @@ class Games {
     return l;
   }
 
-  file(f) { return DISC.includes(path.extname(f).toLowerCase()) ? this.disc(f) : { key: 'file:' + f, kind: 'Added', name: name(f), run: () => {
+  // ---- old consoles
+  rom(file, title, pic, key) { const k = which(file); return { key: key || 'rom:' + file, kind: 'Retro', name: title || name(file), pic, system: SYSTEM[path.extname(file).toLowerCase()] || '', run: () => this.play(k, file) }; }
+  play(k, file) {
+    const e = EMULATORS[k], exe = e && this.o.pc && this.o.pc.exe(e.id);
+    if (!e) return 'No emulator here plays that.';
+    if (!exe) return `This needs ${e.name}. Install it under Get games, Emulators.`;
+    return this.spawn(exe, e.run(file), true);
+  }
+  /** What's in the folders somebody pointed at. A PlayStation 2 disc looks like a Wii one from the outside, so those go by what's inside. */
+  owned() {
+    const l = [], look = (d, more) => { for (const f of dir(d)) { if (l.length > 3000) return; const p = path.join(d, f.name), x = path.extname(f.name).toLowerCase(); if (f.isDirectory()) { if (more) look(p, more - 1); } else if (which(p)) l.push(this.rom(p)); else if (DISC.includes(x)) { if (x === '.iso' && !discId(p)) l.push({ key: 'rom:' + p, kind: 'Retro', name: name(p), system: 'PlayStation 2', run: () => this.play('pcsx2', p) }); else l.push(this.disc(p)); } } };
+    for (const d of this.d.folders) look(d, 4);
+    return l;
+  }
+  addFolder(d) { if (!this.d.folders.includes(d)) this.d.folders.push(d); this.save(); return this.owned().length; }
+  dropFolder(d) { this.d.folders = this.d.folders.filter(x => x !== d); this.save(); }
+
+  file(f) { return which(f) ? this.rom(f) : DISC.includes(path.extname(f).toLowerCase()) ? this.disc(f) : { key: 'file:' + f, kind: 'Added', name: name(f), run: () => {
     if (!there(f)) return "It isn't there any more. It may have been moved.";
     if (path.extname(f).toLowerCase() === '.exe') return this.spawn(f, []);
     this.o.open(f); return '';
   } }; }
-  spawn(exe, args) {
+  /** keys: the Wii Remote is its controller, as a keyboard */
+  spawn(exe, args, keys = false) {
     const c = spawn(exe, args, { cwd: path.dirname(exe), detached: true, stdio: 'ignore' });
     c.on('error', () => { if (!args.length) this.o.open(exe); else this.o.started(null); }); // it may want administrator rights: Windows asks then
     c.unref();
-    this.o.started(c);
+    this.o.started(c, keys);
     return '';
   }
 
   list() {
-    const dolphin = this.dolphin(), all = [...this.d.added.map(f => ({ ...this.file(f), added: true })), ...this.minecraft(), ...(this.o.homebrew ? this.o.homebrew.installed().map(a => this.brew(a)) : []), ...(this.o.pc ? this.o.pc.installed().map(g => ({ key: 'pc:' + g.id, kind: 'PC', name: g.name, run: () => { this.o.open(g.file); return ''; } })) : []), ...dolphin.files.map(f => this.disc(f)), ...this.steam()];
+    const dolphin = this.dolphin(), all = [...this.d.added.map(f => ({ ...this.file(f), added: true })), ...this.minecraft(), ...(this.o.homebrew ? this.o.homebrew.installed().map(a => this.brew(a)) : []), ...(this.o.pc ? this.o.pc.installed().map(g => ({ key: 'pc:' + g.id, kind: 'PC', name: g.name, run: () => { this.o.open(g.file); return ''; } })) : []), ...(this.o.retro ? this.o.retro.installed().map(a => this.rom(a.file, a.name, a.icon, 'retro:' + a.slug)) : []), ...this.owned(), ...dolphin.files.map(f => this.disc(f)), ...this.steam()];
     this.found = new Map();
     for (const g of all) if (!this.found.has(g.key)) this.found.set(g.key, g);
     const items = [...this.found.values()].map(({ run, ...g }) => ({ ...g, played: this.d.played[g.key] || 0 }));
@@ -152,11 +171,11 @@ class Games {
     for (const f of files) {
       const app = { 'dolphin.exe': 'dolphin', 'prismlauncher.exe': 'prism', 'multimc.exe': 'multimc', 'atlauncher.exe': 'atlauncher' }[path.basename(f).toLowerCase()];
       if (app) { this.d.apps[app] = f; last = 'Found it. Its games are in the list now'; }
-      else if ([...RUNS, ...DISC].includes(path.extname(f).toLowerCase())) { if (!this.d.added.includes(f)) this.d.added.push(f); last = `Added ${name(f)}`; }
+      else if ([...RUNS, ...DISC, ...FILES].includes(path.extname(f).toLowerCase())) { if (!this.d.added.includes(f)) this.d.added.push(f); last = `Added ${name(f)}`; }
     }
     if (last) this.save();
     return last;
   }
   remove(key) { const n = this.d.added.length; this.d.added = this.d.added.filter(f => this.file(f).key !== key); this.save(); return this.d.added.length < n; }
 }
-module.exports = { Games, RUNS, DISC, discId };
+module.exports = { FILES, Games, RUNS, DISC, discId };

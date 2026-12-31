@@ -18,6 +18,8 @@ const LIST = [
   ['games', 'Warzone2100Project.Warzone2100', 'Warzone 2100', 'Real-time strategy with tanks you design', /warzone ?2100/i],
   ['games', 'Xonotic.Xonotic', 'Xonotic', 'Very fast arena shooter', /xonotic/i],
   ['games', 'OpenArena.OpenArena', 'OpenArena', 'Classic arena shooter', /openarena/i],
+  ...Object.values(require('./emulators').EMULATORS).map(e => ['emulators', e.id, e.name, 'Plays ' + e.plays, new RegExp('^' + e.name, 'i')]),
+  ['emulators', 'ScummVM.ScummVM', 'ScummVM', 'Plays classic point-and-click adventures', /^scummvm/i],
   ['launchers', 'Valve.Steam', 'Steam', 'With thousands of free games', /^steam$/i],
   ['launchers', 'EpicGames.EpicGamesLauncher', 'Epic Games', 'A free game every week', /^epic games launcher/i],
   ['launchers', 'ItchIo.Itch', 'itch.io', 'Small and unusual games, many of them free', /^itch/i],
@@ -50,6 +52,12 @@ class PcGames {
     const look = (d, deep) => { try { for (const f of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, f.name); if (f.isDirectory()) { if (deep) look(p, deep - 1); } else if (/\.exe$/i.test(f.name) && !JUNK.test(f.name)) exes.push(p); } } catch { /* not there */ } };
     try { for (const d of fs.readdirSync(root)) if (d.toLowerCase().startsWith(g.id.toLowerCase() + '_')) look(path.join(root, d), 3); } catch { /* nothing like that */ }
     return exes.find(f => g.find.test(path.basename(f, '.exe'))) || exes[0] || '';
+  }
+  /** The program itself, for those that have to be told what to open */
+  exe(id) {
+    const g = LIST.find(x => x.id === id), f = g ? this.file(g) : '';
+    if (!/\.lnk$/i.test(f)) return f;
+    try { const t = this.o.target(f); return t && fs.existsSync(t) ? t : ''; } catch { return ''; }
   }
   list() { const s = this.start(); return LIST.map(({ find, ...g }) => ({ ...g, here: !!this.file({ ...g, find }, s), busy: this.busy.get(g.id) || '' })); }
   installed() { const s = this.start(); return LIST.filter(g => g.kind === 'games').map(g => ({ ...g, file: this.file(g, s) })).filter(g => g.file); }

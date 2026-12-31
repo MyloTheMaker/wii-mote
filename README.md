@@ -45,6 +45,8 @@ Videos play in YouTube's own player, so its ads stay. They play silently and are
 - **Dolphin:** everything in the game folders set in Dolphin. Covers come from GameTDB, by the disc's ID.
 - **Minecraft:** instances from CurseForge, Prism Launcher, MultiMC and ATLauncher start directly. For CurseForge, choose *Use CurseForge launcher* in its Minecraft settings, or the Minecraft launcher opens in between and wants its Play button pressed. The Modrinth App and the official launcher can only be opened.
 - **PC games:** *Get games* installs free games such as SuperTuxKart, Clone Hero and OpenTTD, and launchers such as Steam, Epic, itch.io and CurseForge. They come from their makers through winget, Windows' own package manager.
+- **Retro games:** *Get games > Retro games* has over a thousand free ones that people made for the Game Boy, Game Boy Advance and NES, from [Homebrew Hub](https://hh.gbdev.io). They run in mGBA and Mesen, which *Get games > Emulators* installs, along with ares, melonDS, PPSSPP, DuckStation, PCSX2, Cemu and ScummVM.
+- **Your own games:** *Add a game > A folder with your games* lists what's in it and starts each with the emulator that fits. Some consoles need their own system files, which you have to bring yourself.
 - **Homebrew:** *Get games > Homebrew* downloads free games and programs that people made for the Wii, and Dolphin runs them. Each has an SD card of its own. Wii-mote is an Open Shop Channel client: all credit to [Open Shop Channel](https://oscwii.org), the Open Shop Channel Team and Repository Manager.
 
 **Add a game** lists your Start menu, so it works with the remote. *Look for a file* takes any program, shortcut or disc, and Dolphin.exe or a launcher that isn't in the usual place.
@@ -53,7 +55,9 @@ Videos play in YouTube's own player, so its ads stay. They play silently and are
 
 **Steam** has a tile of its own with the installed games.
 
-While a game runs, Wii-mote leaves the remote alone and only listens, so Dolphin can use it: set Wii Remote 1 to *Real Wii Remote* in Dolphin's controller settings. **Hold HOME** for a second to come back to the hub, where you can close the game or go on. **Keep holding it for five seconds** and whatever you opened closes and you're at the main menu. A game that hasn't closed eight seconds later is ended, so save first.
+In emulators the Wii Remote is the controller, held sideways: the D-pad moves, 2 is A, 1 is B, A and B are the shoulder buttons, + is Start and − is Select. It types the keys arrows, X, Z, A, S, Enter and Backspace, which are mGBA's own. In another emulator, set its buttons once by pressing them on the remote.
+
+While any other game runs, Wii-mote leaves the remote alone and only listens, so Dolphin can use it: set Wii Remote 1 to *Real Wii Remote* in Dolphin's controller settings. **Hold HOME** for a second to come back to the hub, where you can close the game or go on. **Keep holding it for five seconds** and whatever you opened closes and you're at the main menu. A game that hasn't closed eight seconds later is ended, so save first.
 
 ## Miis
 

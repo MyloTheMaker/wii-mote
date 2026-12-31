@@ -1,17 +1,17 @@
 import { h, pick, go, back, now, focus, busy, toast, current } from '../core.js';
 const mb = n => n > 1e6 ? `${(n / 1e6).toFixed(n > 1e7 ? 0 : 1)} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`;
 const ORDER = [['games', 'Games'], ['emulators', 'Emulators'], ['demos', 'Demos'], ['media', 'Media'], ['utilities', 'Tools']];
-const picture = a => { const i = a.icon && h('img', { src: a.icon, alt: '', loading: 'lazy', onerror: () => i.remove() }); return h('div.pic', i ? '' : h('span', a.name), i); };
+export const picture = a => { const i = a.icon && h('img', { src: a.icon, alt: '', loading: 'lazy', onerror: () => i.remove() }); return h('div.pic', i ? '' : h('span', a.name), i); };
 
-function one(a, changed) {
+export function one(a, changed, how = { get: 'homebrew-get', remove: 'homebrew-remove', key: 'homebrew:' }) {
   const act = pick('button.row', async () => {
-    if (a.here) { toast(`Starting ${a.name}. Hold HOME to come back`); const e = await hub.ask('play', 'homebrew:' + a.slug); if (e) toast(e); return; }
+    if (a.here) { toast(`Starting ${a.name}. Hold HOME to come back`); const e = await hub.ask('play', how.key + a.slug); if (e) toast(e); return; }
     say.textContent = 'Downloading…';
-    const e = await busy(hub.ask('homebrew-get', a.slug));
+    const e = await busy(hub.ask(how.get, a.slug));
     if (e) { say.textContent = ''; toast(e); return; }
     a.here = true; draw(); changed();
   }, h('span'), h('em')), say = act.lastChild;
-  const gone = pick('button.row', async () => { await hub.ask('homebrew-remove', a.slug); a.here = false; focus(act, true); draw(); changed(); toast(`${a.name} is uninstalled`); }, h('span', 'Uninstall'), h('em', 'With anything it saved'));
+  const gone = pick('button.row', async () => { await hub.ask(how.remove, a.slug); a.here = false; focus(act, true); draw(); changed(); toast(`${a.name} is uninstalled`); }, h('span', 'Uninstall'), h('em', 'With anything it saved'));
   const draw = () => { act.firstChild.textContent = a.here ? 'Play' : 'Download'; say.textContent = a.here ? '' : a.size ? mb(a.size) : ''; gone.hidden = !a.here; };
   draw();
   return { el: h('div.panel.scroll', h('h1', a.name), h('p.quiet', [a.author && `By ${a.author}`, a.version && `Version ${a.version}`].filter(Boolean).join(' · ')), h('div.rows', act, gone), h('p.long', a.long || a.about)) };

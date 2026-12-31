@@ -5,7 +5,9 @@ const http = require('node:http'), fs = require('node:fs'), path = require('node
 const { YouTube } = require('./youtube');
 const { Manager } = require('./remote/manager');
 const { Services, windows } = require('./services');
-const { Games, RUNS, DISC } = require('./games');
+const { Retro } = require('./retro');
+const { SIDEWAYS } = require('./emulators');
+const { Games, RUNS, DISC, FILES } = require('./games');
 const { PcGames, LIST } = require('./pcgames');
 const { Miis } = require('./miis');
 const { Homebrew } = require('./homebrew');
@@ -19,7 +21,7 @@ if (!mine) app.exit();
 for (const k of ['WM_OLD', 'WM_NEW']) delete process.env[k];
 const APP = 'dev.mylothemaker.wiimote', EXE = process.env.PORTABLE_EXECUTABLE_FILE || process.execPath;
 app.setAppUserModelId(APP);
-let win, wii, origin, services, probe, login, hint, games, homebrew, miis, pc, w32, settings = {};
+let win, wii, origin, services, probe, login, hint, games, homebrew, retro, miis, pc, w32, settings = {};
 
 // ---- what it remembers
 const file = () => path.join(app.getPath('userData'), 'wii-mote.json');
@@ -160,12 +162,14 @@ async function prepare() {
   if (process.platform === 'win32') try { w32 = windows(); } catch (e) { console.error(e.message); }
   const agent = `Wii-mote/${app.getVersion()} (Open Shop Channel client; https://github.com/MyloTheMaker/wii-mote)`;
   homebrew = new Homebrew({ fetch: (u, o) => net.fetch(u, { ...o, credentials: 'omit' }), agent, dir: path.join(app.getPath('userData'), 'homebrew') });
-  pc = new PcGames();
+  pc = new PcGames({ target: f => shell.readShortcutLink(f).target });
+  retro = new Retro({ fetch: (u, o) => net.fetch(u, { ...o, credentials: 'omit' }), agent, dir: path.join(app.getPath('userData'), 'retro') });
   games = new Games({
-    homebrew, pc, home: app.getPath('home'),
+    homebrew, retro, pc, home: app.getPath('home'),
     file: path.join(app.getPath('userData'), 'games.json'), documents: app.getPath('documents'),
     open: x => { (/^(steam|curseforge):\/\//.test(x) ? shell.openExternal(x).catch(e => send('service', { failed: e.message })) : shell.openPath(x).then(e => { if (e) send('service', { failed: e }); })); },
-    started: c => {
+    started: (c, keys) => {
+      if (c && keys && game) { game.keys = SIDEWAYS; game.pid = c.pid; quiet(); }
       if (!c) { game = null; send('service', { failed: "It wouldn't start." }); return; }
       const at = Date.now();
       // When a game we started ourselves is over, the hub is next. Launchers that only hand over are gone much sooner.
@@ -186,7 +190,7 @@ async function prepare() {
 }
 // ---- games. While one runs, the Wii Remote is its own: we only listen, for HOME being held.
 let game = null; // { window } once we came back from it, { } while it's starting
-const quiet = () => wii && wii.hush(!services.active && !login && (!win.isFocused() || !!(game && game.window && w32 && w32.alive(game.window))));
+const quiet = () => wii && wii.hush(!services.active && !login && !(game && game.keys) && (!win.isFocused() || !!(game && game.window && w32 && w32.alive(game.window))));
 function forward() {
   if (win.isDestroyed()) return;
   const full = win.isFullScreen();
@@ -196,7 +200,18 @@ function forward() {
   win.focus();
   if (full && !win.isFullScreen()) win.setFullScreen(true);
 }
+// Emulators get the Wii Remote as a keyboard, and only while their own window is in front.
+const keysDown = new Set();
+function letKeysGo() { for (const k of keysDown) w32.hold(k, false); keysDown.clear(); }
+function type({ b, down }) {
+  const k = game.keys[b];
+  if (!k || !w32) return;
+  if (!down) { if (keysDown.delete(k)) w32.hold(k, false); return; }
+  if (w32.front() !== game.pid) return;
+  keysDown.add(k); w32.hold(k, true);
+}
 function comeBack() {
+  letKeysGo();
   const h = w32 && w32.frontWindow();
   forward();
   if (!game || !h || ['Progman', 'WorkerW', 'Shell_TrayWnd'].includes(w32.called(h))) return;
@@ -206,6 +221,7 @@ function comeBack() {
 setInterval(() => { if (!win || win.isDestroyed() || !game || !game.window || w32.alive(game.window)) return; game = null; send('game', { on: false }); quiet(); }, 1500);
 /** HOME held for five seconds: everything that was opened from here closes, and the main menu is back. */
 function closeAll() {
+  letKeysGo();
   if (services.active) services.stop();
   if (login) login.close();
   const h = game && game.window;
@@ -230,7 +246,7 @@ answer('play', key => {
 answer('recent-games', () => games.recent());
 answer('remove', key => games.remove(key));
 answer('add', async () => {
-  const r = await dialog.showOpenDialog(win, { title: 'Add games', buttonLabel: 'Add', properties: ['openFile', 'multiSelections', 'dontAddToRecent', 'noResolveAliases'], filters: [{ name: 'Games, shortcuts, launchers and discs', extensions: [...RUNS, ...DISC].map(x => x.slice(1)) }] });
+  const r = await dialog.showOpenDialog(win, { title: 'Add games', buttonLabel: 'Add', properties: ['openFile', 'multiSelections', 'dontAddToRecent', 'noResolveAliases'], filters: [{ name: 'Games, shortcuts, launchers and discs', extensions: [...RUNS, ...DISC, ...FILES].map(x => x.slice(1)) }] });
   return r.canceled ? '' : games.add(r.filePaths);
 });
 answer('pc-games', () => pc.list());
@@ -252,6 +268,12 @@ answer('mii-save', m => miis.put(m));
 answer('mii-use', m => miis.use(m));
 answer('mii-remove', id => miis.remove(id));
 answer('mii-add', async () => { const r = await dialog.showOpenDialog(win, { title: 'Add a Mii', properties: ['openFile', 'multiSelections', 'dontAddToRecent'], filters: [{ name: 'Miis from a Wii', extensions: ['mii', 'miigx', 'mae', 'rcd', 'rsd', 'dat'] }] }); return r.canceled ? null : miis.add(r.filePaths); });
+answer('retro', async o => { try { return await retro.page(o); } catch (e) { return { error: e.message }; } });
+answer('retro-get', async slug => { try { await retro.install(slug); return ''; } catch (e) { return e.message; } });
+answer('retro-remove', slug => retro.remove(slug));
+answer('folders', () => games.d.folders);
+answer('folder-add', async () => { const r = await dialog.showOpenDialog(win, { title: 'A folder with your games', properties: ['openDirectory', 'dontAddToRecent'] }); return r.canceled ? null : games.addFolder(r.filePaths[0]); });
+answer('folder-drop', d => games.dropFolder(d));
 answer('homebrew', async () => { try { return await homebrew.list(); } catch (e) { return { error: e.message }; } });
 answer('homebrew-get', async slug => { try { await homebrew.install(slug); return ''; } catch (e) { return e.message; } });
 answer('homebrew-remove', slug => homebrew.remove(slug));
@@ -327,10 +349,12 @@ function remotes() {
     // Another program may be using the remote while we're in the background.
     if (!win || win.isDestroyed()) return;
     if (p.b === 'home') { clearTimeout(holding); if (p.down && !win.isFocused()) holding = setTimeout(comeBack, 1200); }
+    if (game && game.keys && !win.isFocused()) return type(p);
     if (p.down && !win.isFocused()) return;
     send('pad', p);
   });
   wii.on('motion', m => { if (services.active) return services.motion(m); if (win && !win.isDestroyed() && win.isFocused()) send('motion', m); });
+  wii.on('state', s => { if (!s.remotes.length) letKeysGo(); });
   wii.on('state', s => send('remotes', s));
   wii.start();
   win.on('blur', () => setTimeout(quiet, 300)); win.on('focus', () => setTimeout(quiet, 300));

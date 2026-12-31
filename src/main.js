@@ -18,6 +18,7 @@ const keep = require('./keep');
 const { Log } = require('./log');
 const { Mail } = require('./mail');
 const { Listener } = require('./listen');
+const { Servers, Presence } = require('./discord');
 
 // Right after an update the old one may still be on its way out, so wait for it.
 let mine = app.requestSingleInstanceLock();
@@ -29,7 +30,7 @@ for (const k of ['WM_OLD', 'WM_NEW']) delete process.env[k];
 const APP = 'dev.mylothemaker.wiimote', EXE = process.env.PORTABLE_EXECUTABLE_FILE || process.execPath;
 app.setAppUserModelId(APP);
 let win, wii, origin, services, probe, login, hint, phone, games, homebrew, retro, miis, pc, w32, mail, settings = {};
-const listener = new Listener();
+const listener = new Listener(), profile = new Presence();
 
 // ---- what it remembers
 const file = () => path.join(app.getPath('userData'), 'wii-mote.json');
@@ -156,7 +157,7 @@ answer('restore', async () => {
     return 'ok';
   } catch (e) { return `That didn't work: ${e.message}`; }
 });
-answer('reset', () => { settings = { met: false }; phone.stop(); mail.forget(); listener.set({}); save({}); });
+answer('reset', () => { settings = { met: false }; phone.stop(); mail.forget(); listener.set({}); profile.use(''); save({}); });
 // ---- mail, messages from other programs and what they play. All of it only after somebody switched it on.
 const lookAtMail = async () => { if (!mail.list.length) return; await mail.look(); send('mail', mail.state()); };
 answer('mail', what => { if (what === 'look' || !mail.at) lookAtMail(); return mail.state(); });
@@ -166,6 +167,16 @@ answer('mail-read', async o => { try { return { text: await mail.read(o) }; } ca
 setInterval(lookAtMail, 10 * 60e3);
 for (const e of ['media', 'note', 'gone', 'access']) listener.on(e, x => send(e, x));
 answer('listen', o => { listener.set({ notes: !!o.notes, media: !!o.media }); return { notes: listener.notes, media: listener.media, access: listener.access }; });
+// ---- Discord
+const discord = new Servers({ fetch: (u, o) => net.fetch(u, { ...o, credentials: 'omit' }) });
+answer('discord', ids => Promise.all((Array.isArray(ids) ? ids : []).slice(0, 10).map(id => discord.look(String(id)))));
+answer('discord-find', async t => { try { return await discord.find(t); } catch { return { problem: 'Couldn’t reach Discord' }; } });
+answer('discord-show', id => { profile.use(String(id || '')); });
+answer('discord-state', () => ({ state: profile.state, name: profile.name }));
+/** What the profile says: the game that's in front, else what the pages report */
+let doing = null, playing = '';
+answer('doing', x => { doing = x ? { details: String(x.details || ''), state: String(x.state || '') } : null; });
+setInterval(() => { if (profile.id && win && !win.isDestroyed()) profile.show(game && playing && !win.isFocused() ? { details: `Playing ${playing}` } : doing); }, 3000);
 answer('media', what => listener.say(what));
 answer('report', what => {
   if (what === 'log') { if (!fs.existsSync(log.file)) fs.writeFileSync(log.file, 'No problems so far.\n'); shell.showItemInFolder(log.file); return; }
@@ -325,7 +336,7 @@ answer('play', key => {
   if (game && game.window && w32.alive(game.window)) { send('game', { on: true }); return 'A game is still running.'; }
   game = {};
   if (!games.found.size) games.list();
-  const e = games.launch(key);
+  const e = games.launch(key); playing = games.found.get(key)?.name || '';
   if (e) game = null; else setTimeout(() => tell('Hold HOME to come back, or 5 seconds to close it'), 1500);
   return e;
 });
@@ -341,7 +352,7 @@ answer('pc-play', id => {
   const g = LIST.find(x => x.id === id), f = g && pc.file(g);
   if (!f) return "It isn't there any more.";
   if (game && game.window && w32.alive(game.window)) { send('game', { on: true }); return 'A game is still running.'; }
-  game = {}; if (g.kind === 'games') { games.count('pc:' + id); }
+  playing = g.name; game = {}; if (g.kind === 'games') { games.count('pc:' + id); }
   shell.openPath(f).then(e => { if (e) { game = null; send('service', { failed: e }); } });
   setTimeout(() => tell('Hold HOME to come back, or 5 seconds to close it'), 1500);
   return '';
@@ -482,4 +493,4 @@ app.whenReady().then(async () => {
 });
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
 app.on('window-all-closed', () => app.quit());
-app.on('will-quit', () => { listener.stop(); if (phone) phone.stop(); if (wii) wii.stop(); });
+app.on('will-quit', () => { listener.stop(); profile.use(''); if (phone) phone.stop(); if (wii) wii.stop(); });

@@ -1,6 +1,6 @@
 import { S, now, toast, save } from './core.js';
 /** What's going on around the PC: mail, messages from other programs, and what's playing. Every one is off until it's switched on. */
-export const life = { mail: { boxes: [], items: [], brief: '', at: 0, able: true }, notes: [], media: null, access: '' };
+export const life = { mail: { boxes: [], items: [], brief: '', at: 0, able: true }, notes: [], media: null, servers: [], access: '' };
 const changed = () => now()?.life?.();
 const CHAT = /discord|whatsapp|telegram|signal|messenger|instagram|slack|teams|snapchat|skype|element|phone link|messages|guilded|line$/i;
 /** Whether messages from this program are wanted: the ones people write in, unless somebody chose otherwise. */

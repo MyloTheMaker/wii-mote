@@ -11,7 +11,8 @@ const GROUPS = {
   'Science and documentaries': { nasa: 'NASA+', ted: 'TED', arte: 'Arte' },
   Videos: { dailymotion: 'Dailymotion', odysee: 'Odysee' },
 };
-export const open = async (what, quiet) => { if (!quiet) toast('Opening it'); const e = await hub.ask('service', what); if (e) toast(e); };
+export const open = async (what, quiet) => { if (!quiet) toast('Opening it'); const e = await hub.ask('service', what); if (e) toast(e); else { const a = services.find(x => x.id === what.id); hub.ask('doing', a ? { details: `Watching ${a.name}` } : null); } };
+hub.on('service', s => { if (s.on === false) hub.ask('doing', null); });
 export const openSite = url => open({ id: 'site', url });
 /** In the main menu from the start: these. The others can be put there in Settings. */
 const FIRST = ['tubi', 'pluto', 'twitch', 'kick'];

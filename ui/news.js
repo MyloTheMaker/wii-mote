@@ -14,4 +14,8 @@ export default [[
   'If you like, Today sums up your new mail in a sentence or two. It’s off until you link your mail.',
   'It can also show new messages from Discord and other programs on this PC, if you switch that on.',
   'Music keeps playing when you press HOME.',
+], [
+  'Discord has a page of its own: link a server and see who’s online, what they play and where they talk.',
+  'Your Discord profile can say what you’re playing or watching in Wii-mote, if you like.',
+  'Almost forty more apps to link: Google Messages, Facebook, Netflix, Disney+, Crunchyroll, Tidal, Steam Chat, Modrinth, GitHub and more.',
 ]];

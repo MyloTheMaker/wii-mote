@@ -11,6 +11,7 @@ import NEWS from './news.js';
 import today, { line } from './apps/today.js';
 import links, { linked } from './apps/links.js';
 import { begin, hello } from './life.js';
+import discord, { refresh } from './apps/discord.js';
 import youtube, { card } from './apps/youtube.js';
 import games, { steam, tile, play } from './apps/games.js';
 import miis, { showMe } from './apps/miis.js';
@@ -107,11 +108,11 @@ const prefs = () => settings({ menu: () => go(menu(APPS, shown)), help: () => go
 /** Everything the search can lead to, besides games */
 const places = () => [
   ...[...APPS, ...sites(openSite)].map(a => ({ name: S.settings.names[a.key || a.id] || a.name, kind: a.group || (a.id === 'site' ? 'Website' : 'App'), open: () => use(a) })), ...cabinets,
-  ...[['Settings', prefs], ['Look and sound: colours, background, weather', looks], ['Remotes and controllers', remote], ['Link apps: Discord, Spotify, mail and more', links], ['Main menu and websites', () => menu(APPS, shown)], ['Backup', backup], ['Help', () => help(welcome)], ['What the buttons do', buttons], ['Turn off, restart, sleep', power]].map(([name, make]) => ({ name, kind: 'Settings', open: () => go(make()) }))];
+  ...[['Settings', prefs], ['Look and sound: colours, background, weather', looks], ['Remotes and controllers', remote], ['Discord: who is online', discord], ['Link apps: Discord, Spotify, mail and more', links], ['Main menu and websites', () => menu(APPS, shown)], ['Backup', backup], ['Help', () => help(welcome)], ['What the buttons do', buttons], ['Turn off, restart, sleep', power]].map(([name, make]) => ({ name, kind: 'Settings', open: () => go(make()) }))];
 shortcut({ 2: () => { if (now().bare) return; if (now() === hubScreen) go(find(places())); else youtube.find(); } });
 
 const first = await start();
-begin();
+begin(); refresh(); if (S.settings.discordShow) hub.ask('discord-show', S.settings.discordId);
 go(hubScreen);
 if (first) go(welcome());
 else if (!S.settings.met || S.settings.news < NEWS.length) { S.settings.met = true; go(news()); }

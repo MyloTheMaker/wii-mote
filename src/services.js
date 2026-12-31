@@ -14,14 +14,20 @@ const SERVICES = {
   cbs: 'https://www.cbsnews.com/live/', abc: 'https://abcnews.com/live', haystack: 'https://www.haystack.tv/', newson: 'https://www.newson.us/', bloomberg: 'https://www.bloomberg.com/live/us',
   nasa: 'https://plus.nasa.gov/', ted: 'https://www.ted.com/talks', arte: 'https://www.arte.tv/en/', dailymotion: 'https://www.dailymotion.com/', odysee: 'https://odysee.com/',
   // apps with accounts
-  discord: 'https://discord.com/app', whatsapp: 'https://web.whatsapp.com/', telegram: 'https://web.telegram.org/k/', messenger: 'https://www.messenger.com/', snapchat: 'https://www.snapchat.com/web/', teams: 'https://teams.live.com/v2/', slack: 'https://app.slack.com/client',
+  discord: 'https://discord.com/channels/@me', whatsapp: 'https://web.whatsapp.com/', telegram: 'https://web.telegram.org/k/', messenger: 'https://www.messenger.com/', snapchat: 'https://www.snapchat.com/web/', teams: 'https://teams.live.com/v2/', slack: 'https://app.slack.com/client',
   instagram: 'https://www.instagram.com/', tiktok: 'https://www.tiktok.com/', reddit: 'https://www.reddit.com/', x: 'https://x.com/', bluesky: 'https://bsky.app/', pinterest: 'https://www.pinterest.com/',
   spotify: 'https://open.spotify.com/', ytmusic: 'https://music.youtube.com/', soundcloud: 'https://soundcloud.com/discover', applemusic: 'https://music.apple.com/',
   gmail: 'https://mail.google.com/', outlook: 'https://outlook.live.com/owa/?nlp=1', calendar: 'https://calendar.google.com/', photos: 'https://photos.google.com/login', notion: 'https://www.notion.so/login', trello: 'https://trello.com/login',
   xcloud: 'https://www.xbox.com/play', geforce: 'https://play.geforcenow.com/', chess: 'https://www.chess.com/',
+  gmessages: 'https://messages.google.com/web/authentication', meet: 'https://meet.google.com/', zoom: 'https://app.zoom.us/wc/', facebook: 'https://www.facebook.com/', threads: 'https://www.threads.com/', tumblr: 'https://www.tumblr.com/',
+  amazonmusic: 'https://music.amazon.com/', deezer: 'https://www.deezer.com/login', tidal: 'https://tidal.com/', pandora: 'https://www.pandora.com/', bandcamp: 'https://bandcamp.com/',
+  netflix: 'https://www.netflix.com/browse', disney: 'https://www.disneyplus.com/home', prime: 'https://www.primevideo.com/', hulu: 'https://www.hulu.com/hub/home', hbomax: 'https://play.hbomax.com/', peacock: 'https://www.peacocktv.com/watch/home', paramount: 'https://www.paramountplus.com/home/', appletv: 'https://tv.apple.com/', crunchyroll: 'https://www.crunchyroll.com/', youtubetv: 'https://tv.youtube.com/', espn: 'https://www.espn.com/watch/',
+  drive: 'https://drive.google.com/', proton: 'https://mail.proton.me/', yahoomail: 'https://mail.yahoo.com/', icloudweb: 'https://www.icloud.com/',
+  luna: 'https://luna.amazon.com/', lichess: 'https://lichess.org/', modrinth: 'https://modrinth.com/', curse: 'https://www.curseforge.com/minecraft', steamchat: 'https://steamcommunity.com/chat/',
+  github: 'https://github.com/', scratch: 'https://scratch.mit.edu/', duolingo: 'https://www.duolingo.com/', khan: 'https://www.khanacademy.org/', wikipedia: 'https://www.wikipedia.org/', canva: 'https://www.canva.com/',
 };
 /** These go on when somebody presses HOME. Each has a browser of its own for that. */
-const MUSIC = ['spotify', 'ytmusic', 'soundcloud', 'applemusic'];
+const MUSIC = ['spotify', 'ytmusic', 'soundcloud', 'applemusic', 'amazonmusic', 'deezer', 'tidal', 'pandora', 'bandcamp'];
 const address = ({ id, video, url }) => id === 'site' ? (/^https?:\/\/[^\s"]+$/i.test(url || '') ? new URL(url).href : '') : id === 'youtube' && /^[\w-]{11}$/.test(video || '') ? 'https://www.youtube.com/watch?v=' + video : SERVICES[id];
 
 function browser() {

@@ -1,4 +1,4 @@
-import homebrew from './homebrew.js';
+import getGames, { addFromPc } from './getgames.js';
 import { h, pick, go, now, focus, busy, toast, current } from '../core.js';
 
 export function tile(g) {
@@ -20,23 +20,29 @@ function games(only) {
   const load = async () => {
     const r = await busy(hub.ask('games'));
     items = r.items.filter(g => (g.kind === 'Steam') === !!only); told = r.dolphin;
-    const kinds = ['All', ...['Minecraft', 'Dolphin', 'Homebrew', 'Added'].filter(k => items.some(g => g.kind === k))];
+    const kinds = ['All', ...['Minecraft', 'Dolphin', 'Homebrew', 'PC', 'Added'].filter(k => items.some(g => g.kind === k))];
     if (!kinds.includes(kind)) kind = 'All';
-    if (only) chips.replaceChildren(pick('button.chip', async () => { const e = await hub.ask('play', 'app:steam'); if (e) toast(e); }, 'Open Steam')); else chips.replaceChildren(pick('button.chip', async () => { const t = await hub.ask('add'); if (t) { toast(t); await load(); } }, 'Add'), pick('button.chip', () => go(homebrew(() => { stale = true; })), 'Get homebrew'), told.found ? '' : pick('button.chip', () => { toast("Opening Dolphin's download page in your browser"); hub.ask('get-dolphin'); }, 'Get Dolphin'), ...kinds.map(k => pick('button.chip', () => { kind = k; fill(); }, k)));
+    if (only) chips.replaceChildren(pick('button.chip', async () => { const e = await hub.ask('play', 'app:steam'); if (e) toast(e); }, 'Open Steam')); else chips.replaceChildren(pick('button.chip', () => go(addFromPc(() => { stale = true; })), 'Add a game'), pick('button.chip', () => go(getGames(() => { stale = true; })), 'Get games'), ...kinds.map(k => pick('button.chip', () => { kind = k; fill(); }, k)));
     fill();
     if (now() === s) focus(grid.querySelector('[data-f]') || chips.firstChild, true);
   };
   const s = {
     el: h('div.scroll', h('h1', only || 'Games'), chips, grid),
-    legend: () => [['a', 'Play'], ['b', 'Back'], ...(only ? [] : [['2', 'Remove an added game']]), ['minus', 'Down'], ['plus', 'Up']],
+    legend: () => [['a', 'Play'], ['b', 'Back'], ...(only ? [] : [['2', 'Remove or uninstall']]), ['minus', 'Down'], ['plus', 'Up']],
     pad(b, again) {
       if (b === 'b' && !again && s.el.scrollTop > 300) { focus(chips.querySelector('.set')); s.el.scrollTo({ top: 0, behavior: 'smooth' }); return true; }
       if (b !== '2') return false;
       if (only) return true;
       const g = current()?.game;
-      if (!g?.added) toast('Only games you added yourself can be removed');
-      else if (sure !== g.key) { sure = g.key; toast(`Press 2 again to take ${g.name} off the list`); setTimeout(() => { sure = null; }, 4000); }
-      else { sure = null; hub.ask('remove', g.key).then(load); }
+      const how = !g ? '' : g.added ? 'remove' : g.kind === 'Homebrew' ? 'homebrew' : g.kind === 'PC' ? 'pc' : '';
+      if (!how) toast(g ? 'Wii-mote only removes what you added or installed with it' : 'Choose a game first');
+      else if (sure !== g.key) { sure = g.key; toast(how === 'remove' ? `Press 2 again to take ${g.name} off the list` : `Press 2 again to uninstall ${g.name}${how === 'homebrew' ? ' and what it saved' : ''}`); setTimeout(() => { sure = null; }, 4000); }
+      else {
+        sure = null;
+        const id = g.key.slice(g.key.indexOf(':') + 1);
+        if (how === 'pc') toast(`Uninstalling ${g.name}`);
+        busy(how === 'remove' ? hub.ask('remove', g.key) : how === 'homebrew' ? hub.ask('homebrew-remove', id) : hub.ask('pc-change', { id, what: 'uninstall' })).then(e => { toast(how === 'pc' && e ? e : how === 'remove' ? `${g.name} is off the list` : `${g.name} is uninstalled`); if (now() === s) load(); else stale = true; });
+      }
       return true;
     },
     show() { if (!s.done || stale) { s.done = true; stale = false; load(); } },

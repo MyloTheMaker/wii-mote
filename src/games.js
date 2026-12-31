@@ -28,6 +28,7 @@ function registry(key, value) {
 
 class Games {
   /** o: { homebrew, home: the user's folder, file: where the list is kept, env, documents, open(file or address), started(child) } */
+  // o.pc: the free games for the PC
   constructor(o) { this.o = { env: process.env, ...o }; this.found = new Map(); try { this.d = JSON.parse(fs.readFileSync(o.file, 'utf8')); } catch { this.d = {}; } this.d.added ||= []; this.d.played ||= {}; this.d.apps ||= {}; }
   save() { fs.writeFileSync(this.o.file, JSON.stringify(this.d)); }
   /** A program: the one somebody pointed at, or in the usual places. */
@@ -128,7 +129,7 @@ class Games {
   }
 
   list() {
-    const dolphin = this.dolphin(), all = [...this.d.added.map(f => ({ ...this.file(f), added: true })), ...this.minecraft(), ...(this.o.homebrew ? this.o.homebrew.installed().map(a => this.brew(a)) : []), ...dolphin.files.map(f => this.disc(f)), ...this.steam()];
+    const dolphin = this.dolphin(), all = [...this.d.added.map(f => ({ ...this.file(f), added: true })), ...this.minecraft(), ...(this.o.homebrew ? this.o.homebrew.installed().map(a => this.brew(a)) : []), ...(this.o.pc ? this.o.pc.installed().map(g => ({ key: 'pc:' + g.id, kind: 'PC', name: g.name, run: () => { this.o.open(g.file); return ''; } })) : []), ...dolphin.files.map(f => this.disc(f)), ...this.steam()];
     this.found = new Map();
     for (const g of all) if (!this.found.has(g.key)) this.found.set(g.key, g);
     const items = [...this.found.values()].map(({ run, ...g }) => ({ ...g, played: this.d.played[g.key] || 0 }));

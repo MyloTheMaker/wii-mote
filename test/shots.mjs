@@ -139,14 +139,16 @@ if (!live) {
   await press('home'); await wait(300); await page.locator('.tile.freetv').evaluate(e => e.act()); await wait(200); check('free TV', await page.locator('.shelf .tile').count() > 20); await shot('30-free-tv'); await press('home'); await wait(300);
   if (!exe) { await page.locator('.tile.steam').evaluate(e => e.act()); await wait(500); check('Steam has a place of its own', await page.locator('.scroll:visible .game').count() === 2); await shot('31-steam'); await press('home'); await wait(300); }
   await page.locator('.tile.games').evaluate(e => e.act()); await wait(1200);
-  await page.locator('.chip:visible', { hasText: 'Get homebrew' }).evaluate(e => e.act()); await wait(700); check('shows homebrew', await page.locator('.brew').count() === 3); await shot('21-homebrew'); await press('a'); await wait(300); await shot('22-one'); check('offers the download', /Download/.test(await page.locator('.panel:visible').innerText())); await press('b', 'b');
+  if (!exe) await app.evaluate(({ ipcMain }) => { ipcMain.removeHandler('pc-games'); ipcMain.handle('pc-games', () => [['games', 'SuperTuxKart'], ['games', 'Clone Hero'], ['games', 'osu!'], ['games', 'OpenTTD'], ['games', 'Veloren'], ['games', 'Hedgewars'], ['launchers', 'Steam'], ['launchers', 'itch.io']].map(([kind, name], i) => ({ kind, name, id: 'x' + i, about: 'Kart racing with items', here: i === 1, busy: '' }))); });
+  await page.locator('.chip:visible', { hasText: 'Get games' }).evaluate(e => e.act()); await wait(900); await shot('36-get'); check('games to install', await page.locator('.get').count() >= 8); await page.locator('.get').nth(1).evaluate(e => e.act()); await wait(200); await shot('37-get-one'); await press('b'); await wait(300);
+  await page.locator('.chip:visible', { hasText: 'Homebrew' }).evaluate(e => e.act()); await wait(700); check('shows homebrew', await page.locator('.brew').count() === 3); await shot('21-homebrew'); await press('a'); await wait(300); await shot('22-one'); check('offers the download', /Download/.test(await page.locator('.panel:visible').innerText())); await press('b', 'b', 'b'); await wait(500);
   if (exe) {
     await app.evaluate(({ dialog }) => {
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: ['C:\\Windows\\System32\\notepad.exe'] });
       const M = process.mainModule.require('./remote/manager').Manager, old = M.prototype.report;
       M.prototype.report = function () { globalThis.wii = this; return old.call(this); };
     });
-    await page.locator('.chip', { hasText: 'Add' }).first().evaluate(e => e.act()); await wait(2500);
+    await page.locator('.chip:visible', { hasText: 'Add a game' }).evaluate(e => e.act()); await wait(800); await page.locator('.row:visible', { hasText: 'Look for a file' }).evaluate(e => e.act()); await wait(2500);
     const hubState = () => app.evaluate(({ BrowserWindow }) => ({ front: BrowserWindow.getAllWindows().find(w => /:\d+\/$/.test(w.webContents.getURL())).isFocused(), quiet: globalThis.wii.quiet }));
     console.log('before', await hubState());
     await page.locator('.game', { hasText: 'notepad' }).first().evaluate(e => e.act()); await wait(4000);

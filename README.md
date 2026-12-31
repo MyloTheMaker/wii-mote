@@ -6,7 +6,7 @@ A TV-style hub for Windows, driven by a Wii Remote: YouTube, free streaming serv
 
 ## Updates
 
-The app looks for a new version when it starts and every four hours. When there is one, **Update to …** appears in the main menu: choose it, and it downloads, replaces itself and starts again. **Check for updates** in the main menu looks right away. Versions without *Updates* in their settings can't do this yet and have to be replaced by hand once.
+The app looks for a new version when it starts and every four hours. When there is one, **Update to …** appears in the main menu: choose it, and it downloads, replaces itself and starts again. Shortcuts to an older version, on the desktop, in the Start menu or on the taskbar, lead to the new one afterwards. **Check for updates** in the main menu looks right away. Versions without *Updates* in their settings can't do this yet and have to be replaced by hand once.
 
 ## Connecting the remote
 
@@ -44,9 +44,12 @@ Videos play in YouTube's own player, so its ads stay. They play silently and are
 
 - **Dolphin:** everything in the game folders set in Dolphin. Covers come from GameTDB, by the disc's ID.
 - **Minecraft:** instances from CurseForge, Prism Launcher, MultiMC and ATLauncher start directly. For CurseForge, choose *Use CurseForge launcher* in its Minecraft settings, or the Minecraft launcher opens in between and wants its Play button pressed. The Modrinth App and the official launcher can only be opened.
-- **Homebrew:** *Get homebrew* downloads free games and programs that people made for the Wii, and Dolphin runs them. Each has an SD card of its own. Wii-mote is an Open Shop Channel client: all credit to [Open Shop Channel](https://oscwii.org), the Open Shop Channel Team and Repository Manager.
+- **PC games:** *Get games* installs free games such as SuperTuxKart, Clone Hero and OpenTTD, and launchers such as Steam, Epic, itch.io and CurseForge. They come from their makers through winget, Windows' own package manager.
+- **Homebrew:** *Get games > Homebrew* downloads free games and programs that people made for the Wii, and Dolphin runs them. Each has an SD card of its own. Wii-mote is an Open Shop Channel client: all credit to [Open Shop Channel](https://oscwii.org), the Open Shop Channel Team and Repository Manager.
 
-**Add** takes any program, shortcut or disc, and Dolphin.exe or a launcher that isn't in the usual place.
+**Add a game** lists your Start menu, so it works with the remote. *Look for a file* takes any program, shortcut or disc, and Dolphin.exe or a launcher that isn't in the usual place.
+
+**Press 2** on a game to uninstall homebrew and PC games that came from here, or to take an added one off the list.
 
 **Steam** has a tile of its own with the installed games.
 

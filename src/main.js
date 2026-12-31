@@ -6,12 +6,20 @@ const { YouTube } = require('./youtube');
 const { Manager } = require('./remote/manager');
 const { Services, windows } = require('./services');
 const { Games, RUNS, DISC } = require('./games');
+const { PcGames, LIST } = require('./pcgames');
 const { Miis } = require('./miis');
 const { Homebrew } = require('./homebrew');
+const { repair } = require('./shortcuts');
 const { Updater } = require('./update');
 
-if (!app.requestSingleInstanceLock()) app.quit();
-let win, wii, origin, services, probe, login, hint, games, homebrew, miis, w32, settings = {};
+// Right after an update the old one may still be on its way out, so wait for it.
+let mine = app.requestSingleInstanceLock();
+for (let i = 0; !mine && i < 40 && (process.env.WM_OLD || process.argv.includes('--updated')); i++) { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 500); mine = app.requestSingleInstanceLock(); }
+if (!mine) app.exit();
+for (const k of ['WM_OLD', 'WM_NEW']) delete process.env[k];
+const APP = 'dev.mylothemaker.wiimote', EXE = process.env.PORTABLE_EXECUTABLE_FILE || process.execPath;
+app.setAppUserModelId(APP);
+let win, wii, origin, services, probe, login, hint, games, homebrew, miis, pc, w32, settings = {};
 
 // ---- what it remembers
 const file = () => path.join(app.getPath('userData'), 'wii-mote.json');
@@ -44,7 +52,9 @@ function open() {
   });
   win.removeMenu();
   win.on('closed', () => { if (hint && !hint.isDestroyed()) hint.destroy(); if (services && services.active) services.stop(); });
-  win.once('ready-to-show', () => win.show());
+  // What a pin on the taskbar starts: the .exe itself, not the temporary copy it runs from.
+  if (process.platform === 'win32' && app.isPackaged) win.setAppDetails({ appId: APP, appIconPath: EXE, appIconIndex: 0, relaunchCommand: `"${EXE}"`, relaunchDisplayName: 'Wii-mote' });
+  win.once('ready-to-show', () => { win.show(); afterUpdate(); });
   const tell = () => send('window', { fullscreen: win.isFullScreen() });
   win.on('enter-full-screen', tell); win.on('leave-full-screen', tell);
   const w = win.webContents;
@@ -150,8 +160,9 @@ async function prepare() {
   if (process.platform === 'win32') try { w32 = windows(); } catch (e) { console.error(e.message); }
   const agent = `Wii-mote/${app.getVersion()} (Open Shop Channel client; https://github.com/MyloTheMaker/wii-mote)`;
   homebrew = new Homebrew({ fetch: (u, o) => net.fetch(u, { ...o, credentials: 'omit' }), agent, dir: path.join(app.getPath('userData'), 'homebrew') });
+  pc = new PcGames();
   games = new Games({
-    homebrew, home: app.getPath('home'),
+    homebrew, pc, home: app.getPath('home'),
     file: path.join(app.getPath('userData'), 'games.json'), documents: app.getPath('documents'),
     open: x => { (/^(steam|curseforge):\/\//.test(x) ? shell.openExternal(x).catch(e => send('service', { failed: e.message })) : shell.openPath(x).then(e => { if (e) send('service', { failed: e }); })); },
     started: c => {
@@ -222,6 +233,19 @@ answer('add', async () => {
   const r = await dialog.showOpenDialog(win, { title: 'Add games', buttonLabel: 'Add', properties: ['openFile', 'multiSelections', 'dontAddToRecent', 'noResolveAliases'], filters: [{ name: 'Games, shortcuts, launchers and discs', extensions: [...RUNS, ...DISC].map(x => x.slice(1)) }] });
   return r.canceled ? '' : games.add(r.filePaths);
 });
+answer('pc-games', () => pc.list());
+answer('pc-change', o => pc.change(o.id, o.what === 'install' ? 'install' : 'uninstall'));
+answer('pc-play', id => {
+  const g = LIST.find(x => x.id === id), f = g && pc.file(g);
+  if (!f) return "It isn't there any more.";
+  if (game && game.window && w32.alive(game.window)) { send('game', { on: true }); return 'A game is still running.'; }
+  game = {}; if (g.kind === 'games') { games.d.played['pc:' + id] = Date.now(); games.save(); }
+  shell.openPath(f).then(e => { if (e) { game = null; send('service', { failed: e }); } });
+  setTimeout(() => tell('Hold HOME to come back, or 5 seconds to close it'), 1500);
+  return '';
+});
+answer('start-menu', () => pc.start().map(a => ({ ...a, added: games.d.added.includes(a.file) })));
+answer('add-shortcut', f => pc.start().some(a => a.file === f) ? games.add([f]) : '');
 answer('miis', () => miis.list());
 answer('mii-picture', async o => { try { return await miis.picture(o); } catch { return ''; } });
 answer('mii-save', m => miis.put(m));
@@ -259,6 +283,18 @@ answer('update', async what => {
   } catch (e) { Object.assign(update, { busy: false, problem: e.message }); told(); }
   return update;
 });
+/** The first start of a new version: come to the front, say so, and lead old shortcuts here. */
+function afterUpdate() {
+  if (!app.isPackaged || process.platform !== 'win32') return;
+  const f = path.join(app.getPath('userData'), 'version.txt'), now = app.getVersion() + '\n' + EXE;
+  let was = null; try { was = fs.readFileSync(f, 'utf8'); } catch { /* the very first start, or from before this was kept */ }
+  if (was === now) return;
+  fs.writeFileSync(f, now);
+  if (was === null ? fs.existsSync(file()) : was.split('\n')[0] !== app.getVersion()) { forward(); setTimeout(() => { forward(); send('service', { failed: `Updated to ${app.getVersion()}` }); }, 1500); }
+  const data = app.getPath('appData');
+  repair({ shell, exe: EXE, version: app.getVersion(), temp: app.getPath('temp'), folders: [app.getPath('desktop'), path.join(process.env.PUBLIC || 'C:\\Users\\Public', 'Desktop'), path.join(data, 'Microsoft', 'Windows', 'Start Menu', 'Programs'), path.join(process.env.ProgramData || 'C:\\ProgramData', 'Microsoft', 'Windows', 'Start Menu', 'Programs'), path.join(data, 'Microsoft', 'Internet Explorer', 'Quick Launch', 'User Pinned')] })
+    .then(n => { if (n) setTimeout(() => send('service', { failed: n === 1 ? 'Your shortcut leads to this version now' : `${n} shortcuts lead to this version now` }), 5000); }).catch(() => {});
+}
 function updates() {
   if (!app.isPackaged || process.platform !== 'win32') return;
   updater = new Updater({ version: app.getVersion(), fetch: (u, o) => net.fetch(u, o), dir: path.join(app.getPath('userData'), 'update'), portable: process.env.PORTABLE_EXECUTABLE_FILE || '' });

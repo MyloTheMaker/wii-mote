@@ -39,7 +39,7 @@ class Updater {
     const quiet = { detached: true, stdio: 'ignore', windowsHide: true };
     if (!this.o.portable) { spawn(this.file, ['--updated', '/S', '--force-run'], quiet).unref(); return; }
     // A running .exe can't be replaced, so a small helper waits until it's free, swaps the files and starts it again.
-    const job = '$ok = $false; for ($i = 0; $i -lt 120 -and -not $ok; $i++) { try { Move-Item -LiteralPath $env:WM_NEW -Destination $env:WM_OLD -Force -ErrorAction Stop; $ok = $true } catch { Start-Sleep -Milliseconds 500 } }; Start-Process -FilePath $env:WM_OLD';
+    const job = '$ok = $false; for ($i = 0; $i -lt 120 -and -not $ok; $i++) { try { Move-Item -LiteralPath $env:WM_NEW -Destination $env:WM_OLD -Force -ErrorAction Stop; $ok = $true } catch { Start-Sleep -Milliseconds 500 } }; Start-Sleep -Milliseconds 700; for ($i = 0; $i -lt 3; $i++) { try { Start-Process -FilePath $env:WM_OLD -ArgumentList "--updated" -ErrorAction Stop; break } catch { Start-Sleep -Seconds 2 } }';
     // PowerShell ends at once without a console, so "start" gives it one, out of sight. Encoded, nothing in it can be misread on the way.
     const code = Buffer.from(job, 'utf16le').toString('base64');
     spawn('cmd.exe', ['/d', '/s', '/c', `"start "" /min powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -EncodedCommand ${code}"`], { ...quiet, windowsVerbatimArguments: true, cwd: this.o.dir, env: { ...process.env, WM_NEW: this.file, WM_OLD: this.o.portable } }).unref();

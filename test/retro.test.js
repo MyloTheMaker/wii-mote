@@ -1,5 +1,5 @@
 const test = require('node:test'), assert = require('node:assert'), fs = require('node:fs'), os = require('node:os'), path = require('node:path');
-const { Retro } = require('../src/retro'), { Games } = require('../src/games'), { SIDEWAYS } = require('../src/emulators');
+const { EMULATORS } = require('../src/emulators'), { Retro } = require('../src/retro'), { Games } = require('../src/games'), { SIDEWAYS } = require('../src/emulators');
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'retro')), e = (slug, o = {}) => ({ slug, title: slug, typetag: 'game', platform: 'GB', files: [{ filename: slug + '.gb', default: true, playable: true }], screenshots: ['1.png'], tags: [], ...o });
 test('lists only free games, downloads, starts and removes', async () => {
   const r = new Retro({ dir: path.join(root, 'r'), agent: 't', fetch: async u => u.includes('search') ? Response.json({ page_current: 1, page_total: 2, entries: [e('good'), e('patched', { typetag: 'hackrom' }), e('adult', { tags: ['NSFW'] }), e('../x'), e('empty', { files: [] })] }) : new Response(Buffer.alloc(32768, 1)) });
@@ -12,3 +12,4 @@ test('lists only free games, downloads, starts and removes', async () => {
   g.dropFolder(roms); assert.equal(g.list().items.length, 1); assert.ok(fs.existsSync(path.join(roms, 'Mine.gba'))); r.remove('good'); assert.equal(r.installed().length, 0);
 });
 test('held sideways, up on the D-pad is left', () => { assert.equal(SIDEWAYS.up, 0x25); assert.equal(SIDEWAYS.right, 0x26); });
+test("Mesen gets its buttons, and keeps what somebody set", () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'mesen')), f = path.join(d, 'settings.json'); EMULATORS.mesen.ready(d); assert.equal(JSON.parse(fs.readFileSync(f)).Nes.Port1.Mapping1.A, 67); fs.writeFileSync(f, 'mine'); EMULATORS.mesen.ready(d); assert.equal(fs.readFileSync(f, 'utf8'), 'mine'); });

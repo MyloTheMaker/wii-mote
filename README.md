@@ -6,7 +6,7 @@ A TV-style hub for Windows, driven by a Wii Remote: YouTube, free streaming serv
 
 ## Updates
 
-The app looks for a new version when it starts and every four hours. When there is one, **Update to …** appears in the main menu: choose it, and it downloads, replaces itself and starts again. *Settings > Updates* looks right away. Versions without *Updates* in their settings can't do this yet and have to be replaced by hand once.
+The app looks for a new version when it starts and every four hours. When there is one, **Update to …** appears in the main menu: choose it, and it downloads, replaces itself and starts again. **Check for updates** in the main menu looks right away. Versions without *Updates* in their settings can't do this yet and have to be replaced by hand once.
 
 ## Connecting the remote
 

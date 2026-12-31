@@ -38,7 +38,7 @@ export default function getGames(changed = () => {}) {
 }
 /** Adding a game that's already on this PC, without a mouse: from the Start menu */
 export function addFromPc(done) {
-  const rows = h('div.rows'), browse = pick('button.row', async () => { const t = await hub.ask('add'); if (t) { toast(t); back(); done(); } }, h('span', 'Look for a file'), h('em', 'Discs, Dolphin.exe, launchers. Needs the mouse'));
+  const rows = h('div.rows'), browse = pick('button.row', async () => { const t = await hub.ask('add'); if (t) { toast(t); done(); back(); } }, h('span', 'Look for a file'), h('em', 'Discs, Dolphin.exe, launchers. Needs the mouse'));
   const s = {
     el: h('div.panel.scroll', h('h1', 'Add a game'), h('p.big', 'Everything in your Start menu. Choose the ones you want under Games.'), rows),
     async show() {

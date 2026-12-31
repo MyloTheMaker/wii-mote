@@ -5,7 +5,7 @@ export const $ = s => document.querySelector(s);
 export function h(what, ...rest) {
   const [tag, ...cls] = what.split('.'), e = document.createElement(tag);
   if (cls.length) e.className = cls.join(' ');
-  for (const r of rest.flat()) {
+  for (const r of rest.flat(Infinity)) {
     if (r == null || r === false) continue;
     if (r instanceof Node || typeof r !== 'object') e.append(r);
     else for (const [k, v] of Object.entries(r)) {
@@ -19,7 +19,7 @@ export function h(what, ...rest) {
 export const pick = (what, act, ...rest) => { const e = h(what, { tabIndex: -1 }, ...rest); e.dataset.f = ''; e.act = act; return e; };
 
 // ---- what it remembers
-export const S = { settings: { fullscreen: true, dark: true, style: 'pointer', speed: 1, flip: false, autoplay: true, volume: 80, quickads: true, sponsors: true, rumble: true, sites: [], hidden: [] }, later: [], history: [], follows: [], searches: [] };
+export const S = { settings: { fullscreen: true, dark: true, style: 'pointer', speed: 1, flip: false, autoplay: true, volume: 80, quickads: true, sponsors: true, rumble: true, sites: [], hidden: [], extra: [] }, later: [], history: [], follows: [], searches: [] };
 let saving;
 export const save = () => { clearTimeout(saving); saving = setTimeout(() => hub.ask('save', S), 400); };
 export async function start() {

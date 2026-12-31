@@ -8,8 +8,11 @@ const fs = require('node:fs'), path = require('node:path');
  * Windows has, full screen and with a profile of its own. Meanwhile the Wii Remote works as keys and mouse.
  */
 const SERVICES = {
-  tubi: 'https://tubitv.com/', pluto: 'https://pluto.tv/live-tv', twitch: 'https://www.twitch.tv/', kick: 'https://kick.com/',
-  plex: 'https://watch.plex.tv/', roku: 'https://therokuchannel.roku.com/', dailymotion: 'https://www.dailymotion.com/',
+  tubi: 'https://tubitv.com/', pluto: 'https://pluto.tv/live-tv', plex: 'https://watch.plex.tv/live-tv', xumo: 'https://play.xumo.com/live-guide', popcornflix: 'https://popcornflix.com/',
+  shout: 'https://watch.shout-tv.com/home', cw: 'https://www.cwtv.com/channels/', pbs: 'https://www.pbs.org/', archive: 'https://archive.org/details/movies',
+  twitch: 'https://www.twitch.tv/', kick: 'https://kick.com/', redbull: 'https://www.redbull.tv/en_US', retrocrush: 'https://www.retrocrush.tv/home', asiancrush: 'https://www.asiancrush.com/home', bilibili: 'https://www.bilibili.tv/en',
+  cbs: 'https://www.cbsnews.com/live/', abc: 'https://abcnews.com/live', haystack: 'https://www.haystack.tv/', newson: 'https://www.newson.us/', bloomberg: 'https://www.bloomberg.com/live/us',
+  nasa: 'https://plus.nasa.gov/', ted: 'https://www.ted.com/talks', arte: 'https://www.arte.tv/en/', dailymotion: 'https://www.dailymotion.com/', odysee: 'https://odysee.com/',
 };
 const address = ({ id, video, url }) => id === 'site' ? (/^https?:\/\/[^\s"]+$/i.test(url || '') ? new URL(url).href : '') : id === 'youtube' && /^[\w-]{11}$/.test(video || '') ? 'https://www.youtube.com/watch?v=' + video : SERVICES[id];
 

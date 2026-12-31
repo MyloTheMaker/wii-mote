@@ -121,13 +121,25 @@ if (!live) {
   await page.locator('.hud .chip', { hasText: 'Save' }).evaluate(e => e.act()); await page.locator('.hud .chip', { hasText: 'Sleep timer' }).evaluate(e => e.act()); await wait(300); await shot('28-player');
   check('sleep timer', /Sleep in 15 min/.test(await page.locator('.hud .chips').innerText())); await press('b', 'b'); await wait(500); check('saved videos', /Saved/.test(await page.locator('.scroll:visible .chips').innerText())); await press('home'); await wait(300);
   await page.locator('.chip', { hasText: 'Turn off' }).evaluate(e => e.act()); await wait(200); await shot('29-off'); await press('b');
+  // Miis
+  await app.evaluate(({ ipcMain }) => {
+    const d = { favorite_color: 5, face_color: 1 }; globalThis.mine = null; const h = (n, f) => { ipcMain.removeHandler(n); ipcMain.handle(n, f); };
+    h('miis', () => ({ me: globalThis.mine, own: [{ id: 'o', name: 'Mylo', data: { ...d, favorite_color: 0 } }], dolphin: ['Ada', 'Ben', 'Cleo'].map((name, i) => ({ id: 'wii:' + i, name, creator: 'Me', data: { ...d, favorite_color: i + 3 } })) }));
+    h('mii-use', (e, m) => globalThis.mine = m);
+  });
+  await press('home'); await wait(300); await page.locator('.tile.miis').evaluate(e => e.act()); await wait(900); await shot('32-miis'); await press('a'); await wait(500); await shot('33-mii'); await press('a'); await wait(400); check('the Mii is in the menus', /Mylo/.test(await page.locator('#me').innerText()));
+  await page.locator('.row:visible', { hasText: 'Change' }).evaluate(e => e.act()); await wait(300); await press('plus', 'plus', 'right', 'right'); await shot('34-editor'); check('the editor changes a part', /36 of 132/.test(await page.locator('.parts').innerText())); await press('b', 'b', 'home'); await wait(400); await shot('35-hub-mii');
   // games
   await press('home'); await wait(300); await page.locator('.tile.youtube').evaluate(e => e.dispatchEvent(new MouseEvent('mouseover'))); for (let i = 0; i < 4; i++) await press('up'); for (let i = 0; i < 5; i++) await press('left'); await press('right');
   check('Games is beside YouTube', await on() === 'Games');
-  if (!exe) await app.evaluate(({ ipcMain }) => { ipcMain.removeHandler('games'); ipcMain.handle('games', () => ({ dolphin: { found: true }, items: [['Minecraft', 'Encore test'], ['Minecraft', 'Padventure dev'], ['Dolphin', 'A Wii game'], ['Dolphin', 'A GameCube game'], ['Steam', 'Some PC game'], ['Added', 'My shortcut']].map(([kind, name], i) => ({ key: 'k' + i, kind, name, added: i === 5 })) })); });
+  if (!exe) await app.evaluate(({ ipcMain }) => { ipcMain.removeHandler('games'); ipcMain.handle('games', () => ({ dolphin: { found: true }, items: [['Minecraft', 'Encore test'], ['Minecraft', 'Padventure dev'], ['Dolphin', 'A Wii game'], ['Dolphin', 'A GameCube game'], ['Steam', 'Some PC game'], ['Steam', 'Another one'], ['Added', 'My shortcut']].map(([kind, name], i) => ({ key: 'k' + i, kind, name, added: i === 5 })) })); });
   await press('a'); await wait(1500); await shot('18-games');
   await app.evaluate(({ ipcMain }) => { ipcMain.removeHandler('homebrew'); ipcMain.handle('homebrew', () => ['A block game', 'Space thing', 'Chess'].map((name, i) => ({ slug: 's' + i, name, author: 'Someone', category: 'games', about: 'A small game', long: 'A small game.\n\nWith a longer text.', icon: '', size: 1.2e6, version: '1.' + i, here: i === 2 }))); });
-  await page.locator('.chip', { hasText: 'Get homebrew' }).evaluate(e => e.act()); await wait(700); check('shows homebrew', await page.locator('.brew').count() === 3); await shot('21-homebrew'); await press('a'); await wait(300); await shot('22-one'); check('offers the download', /Download/.test(await page.locator('.panel:visible').innerText())); await press('b', 'b');
+  check('Steam is not among the games', !/Steam|Some PC game/.test(await page.locator('.scroll:visible').innerText()));
+  await press('home'); await wait(300); await page.locator('.tile.freetv').evaluate(e => e.act()); await wait(200); check('free TV', await page.locator('.shelf .tile').count() > 20); await shot('30-free-tv'); await press('home'); await wait(300);
+  if (!exe) { await page.locator('.tile.steam').evaluate(e => e.act()); await wait(500); check('Steam has a place of its own', await page.locator('.scroll:visible .game').count() === 2); await shot('31-steam'); await press('home'); await wait(300); }
+  await page.locator('.tile.games').evaluate(e => e.act()); await wait(1200);
+  await page.locator('.chip:visible', { hasText: 'Get homebrew' }).evaluate(e => e.act()); await wait(700); check('shows homebrew', await page.locator('.brew').count() === 3); await shot('21-homebrew'); await press('a'); await wait(300); await shot('22-one'); check('offers the download', /Download/.test(await page.locator('.panel:visible').innerText())); await press('b', 'b');
   if (exe) {
     await app.evaluate(({ dialog }) => {
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: ['C:\\Windows\\System32\\notepad.exe'] });

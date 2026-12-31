@@ -36,7 +36,7 @@ Videos play in YouTube's own player, so its ads stay. They play silently and are
 
 ## Other services
 
-Tubi, Pluto TV, Twitch, Kick, Plex, the Roku Channel and Dailymotion open full screen in Microsoft Edge (or Chrome), with a profile of their own. There the D-pad works as arrow keys, A chooses, B goes back, 2 is the space bar, + and − change the volume, and tilt moves the mouse. HOME closes the service. **Hold 2** for a keyboard: the D-pad picks a letter, A types it, B deletes, 2 closes it.
+**Free TV** has two dozen services that cost nothing: Tubi, Pluto TV, Plex, Popcornflix, PBS, The CW, Twitch, RetroCrush, NASA+ and more. *Settings > Main menu* puts any of them in the main menu. They open full screen in Microsoft Edge (or Chrome), with a profile of their own. There the D-pad works as arrow keys, A chooses, B goes back, 2 is the space bar, + and − change the volume, and tilt moves the mouse. HOME closes the service. **Hold 2** for a keyboard: the D-pad picks a letter, A types it, B deletes, 2 closes it.
 
 ## Games
 
@@ -44,12 +44,17 @@ Tubi, Pluto TV, Twitch, Kick, Plex, the Roku Channel and Dailymotion open full s
 
 - **Dolphin:** everything in the game folders set in Dolphin. Covers come from GameTDB, by the disc's ID.
 - **Minecraft:** instances from CurseForge, Prism Launcher, MultiMC and ATLauncher start directly. For CurseForge, choose *Use CurseForge launcher* in its Minecraft settings, or the Minecraft launcher opens in between and wants its Play button pressed. The Modrinth App and the official launcher can only be opened.
-- **Steam:** installed games.
 - **Homebrew:** *Get homebrew* downloads free games and programs that people made for the Wii, and Dolphin runs them. Each has an SD card of its own. Wii-mote is an Open Shop Channel client: all credit to [Open Shop Channel](https://oscwii.org), the Open Shop Channel Team and Repository Manager.
 
 **Add** takes any program, shortcut or disc, and Dolphin.exe or a launcher that isn't in the usual place.
 
+**Steam** has a tile of its own with the installed games.
+
 While a game runs, Wii-mote leaves the remote alone and only listens, so Dolphin can use it: set Wii Remote 1 to *Real Wii Remote* in Dolphin's controller settings. **Hold HOME** for a second to come back to the hub, where you can close the game or go on. **Keep holding it for five seconds** and whatever you opened closes and you're at the main menu. A game that hasn't closed eight seconds later is ended, so save first.
+
+## Miis
+
+**Miis** shows the ones you made in Dolphin's Mii Channel, and lets you make your own with an editor. Choose *Show in the menus* and yours is at the top of every screen. Dolphin's file is only read, never changed. The pictures are drawn in high definition by Nintendo's [Mii Studio](https://my.nintendo.com/mii): it gets the numbers that describe the face, not the name. They're kept, so they also show without internet.
 
 ## Other things
 

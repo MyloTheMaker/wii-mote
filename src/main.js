@@ -6,11 +6,12 @@ const { YouTube } = require('./youtube');
 const { Manager } = require('./remote/manager');
 const { Services, windows } = require('./services');
 const { Games, RUNS, DISC } = require('./games');
+const { Miis } = require('./miis');
 const { Homebrew } = require('./homebrew');
 const { Updater } = require('./update');
 
 if (!app.requestSingleInstanceLock()) app.quit();
-let win, wii, origin, services, probe, login, hint, games, homebrew, w32, settings = {};
+let win, wii, origin, services, probe, login, hint, games, homebrew, miis, w32, settings = {};
 
 // ---- what it remembers
 const file = () => path.join(app.getPath('userData'), 'wii-mote.json');
@@ -162,6 +163,7 @@ async function prepare() {
   });
   probe = await import('../ui/probe.mjs');
   const { Aim, Steps } = await import('../ui/geometry.mjs');
+  miis = new Miis({ fetch: (u, o) => net.fetch(u, { ...o, credentials: 'omit' }), dir: path.join(app.getPath('userData'), 'miis'), dolphin: () => games.wiis() });
   services = new Services({
     dir: path.join(app.getPath('userData'), 'browser'), Aim, Steps, settings: () => settings,
     screen: () => { const b = screen.getDisplayMatching(win.getBounds()).bounds; return process.platform === 'win32' ? screen.dipToScreenRect(null, b) : b; },
@@ -209,7 +211,7 @@ answer('games', () => games.list());
 answer('play', key => {
   if (game && game.window && w32.alive(game.window)) { send('game', { on: true }); return 'A game is still running.'; }
   game = {};
-  if (!games.found.has(key)) games.list();
+  if (!games.found.size) games.list();
   const e = games.launch(key);
   if (e) game = null; else setTimeout(() => tell('Hold HOME to come back, or 5 seconds to close it'), 1500);
   return e;
@@ -220,6 +222,12 @@ answer('add', async () => {
   const r = await dialog.showOpenDialog(win, { title: 'Add games', buttonLabel: 'Add', properties: ['openFile', 'multiSelections', 'dontAddToRecent', 'noResolveAliases'], filters: [{ name: 'Games, shortcuts, launchers and discs', extensions: [...RUNS, ...DISC].map(x => x.slice(1)) }] });
   return r.canceled ? '' : games.add(r.filePaths);
 });
+answer('miis', () => miis.list());
+answer('mii-picture', async o => { try { return await miis.picture(o); } catch { return ''; } });
+answer('mii-save', m => miis.put(m));
+answer('mii-use', m => miis.use(m));
+answer('mii-remove', id => miis.remove(id));
+answer('mii-add', async () => { const r = await dialog.showOpenDialog(win, { title: 'Add a Mii', properties: ['openFile', 'multiSelections', 'dontAddToRecent'], filters: [{ name: 'Miis from a Wii', extensions: ['mii', 'miigx', 'mae', 'rcd', 'rsd', 'dat'] }] }); return r.canceled ? null : miis.add(r.filePaths); });
 answer('homebrew', async () => { try { return await homebrew.list(); } catch (e) { return { error: e.message }; } });
 answer('homebrew-get', async slug => { try { await homebrew.install(slug); return ''; } catch (e) { return e.message; } });
 answer('homebrew-remove', slug => homebrew.remove(slug));

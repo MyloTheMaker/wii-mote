@@ -41,7 +41,7 @@ class Games {
   // ---- Dolphin
   dolphin() {
     let exe = this.app('dolphin', 'Dolphin/Dolphin.exe', 'Dolphin Emulator/Dolphin.exe', 'Dolphin-x64/Dolphin.exe');
-    const homes = [exe && there(path.join(path.dirname(exe), 'portable.txt')) && path.join(path.dirname(exe), 'User'), registry('HKCU\\Software\\Dolphin Emulator', 'UserConfigPath'),
+    const homes = this.homes = [exe && there(path.join(path.dirname(exe), 'portable.txt')) && path.join(path.dirname(exe), 'User'), registry('HKCU\\Software\\Dolphin Emulator', 'UserConfigPath'),
       this.o.documents && path.join(this.o.documents, 'Dolphin Emulator'), this.o.env.APPDATA && path.join(this.o.env.APPDATA, 'Dolphin Emulator')].filter(Boolean);
     const text = homes.map(h => read(path.join(h, 'Config', 'Dolphin.ini'))).find(Boolean) || '';
     const n = Math.min(100, +ini(text, 'ISOPaths') || 0), deep = /true/i.test(ini(text, 'RecursiveISOPaths')), files = [];
@@ -49,6 +49,8 @@ class Games {
     for (let i = 0; i < n; i++) { const d = ini(text, 'ISOPath' + i); if (d) look(d, deep ? 5 : 0); }
     return { exe, files, known: !!text };
   }
+  /** Where Dolphin may keep what's inside its Wii */
+  wiis() { this.dolphin(); return this.homes.flatMap(h => [ini(read(path.join(h, 'Config', 'Dolphin.ini')), 'NANDRootPath'), path.join(h, 'Wii')]).filter(Boolean); }
   disc(file) { return { key: 'disc:' + file, kind: 'Dolphin', name: name(file), pic: cover(discId(file)), run: () => this.emulate(file) }; }
   brew(a) { return { key: 'homebrew:' + a.slug, kind: 'Homebrew', name: a.name, pic: a.icon, run: () => this.emulate(a.file, a) }; }
   emulate(file, brew) {
@@ -136,6 +138,7 @@ class Games {
   /** The last few that were played */
   recent() { return this.list().items.filter(g => g.played).slice(0, 4); }
   launch(key) {
+    if (key === 'app:steam') { this.o.open('steam://open/bigpicture'); return ''; }
     const g = this.found.get(key);
     if (!g) return "It isn't there any more.";
     const e = g.run();

@@ -1,14 +1,16 @@
 import { S, h, pick, start, go, save, look, toast, shortcut, pads, install, update, updateText } from './core.js';
 import youtube, { card } from './apps/youtube.js';
-import games, { tile } from './apps/games.js';
-import services, { openSite } from './apps/services.js';
+import games, { steam, tile } from './apps/games.js';
+import miis, { showMe } from './apps/miis.js';
+import freeTv, { services, openSite } from './apps/services.js';
 import menu, { sites } from './apps/menu.js';
 import power from './apps/power.js';
 import remote from './apps/remote.js';
 import settings from './apps/settings.js';
 
 /** What's in the hub, in this order. Each is { id, name, open(), find?() }. A new one is a file in apps/ and a word here. */
-const APPS = [youtube, games, ...services];
+const APPS = [youtube, games, steam, miis, freeTv, ...services];
+const shown = a => a.extra ? S.settings.extra.includes(a.id) : !S.settings.hidden.includes(a.id);
 
 const says = h('small');
 const dark = pick('button.chip', () => { S.settings.dark = !S.settings.dark; look(); save(); hubScreen.show(); });
@@ -16,11 +18,12 @@ const recent = h('section.recent'), again = h('section.recent'), tiles = h('div.
 let drawn = '';
 /** The tiles: what isn't hidden, then your own websites */
 function draw() {
-  const o = S.settings, is = JSON.stringify([o.hidden, o.sites]);
+  const o = S.settings, is = JSON.stringify([o.hidden, o.extra, o.sites]);
   if (is === drawn) return;
   drawn = is;
-  const l = [...APPS.filter(a => !o.hidden.includes(a.id)), ...sites(openSite)];
+  const l = [...APPS.filter(shown), ...sites(openSite)];
   tiles.replaceChildren(...l.map(a => pick(`button.tile.${a.id}`, () => a.open(), h('b', a.name))));
+  showMe();
   tiles.style.setProperty('--rows', Math.max(2, Math.ceil((l.length + (o.hidden.includes('youtube') ? 0 : 3)) / 6)));
 }
 let looking = false;
@@ -37,7 +40,7 @@ const hubScreen = {
     tiles,
     h('div.chips',
       pick('button.chip', () => go(remote()), 'Wii Remote ', says),
-      dark, pick('button.chip', () => go(settings(() => go(menu(APPS)))), 'Settings'), fresh, pick('button.chip', () => go(power()), 'Turn off')),
+      dark, pick('button.chip', () => go(settings(() => go(menu(APPS, shown)))), 'Settings'), fresh, pick('button.chip', () => go(power()), 'Turn off')),
     recent, again),
   legend: () => [['a', 'Choose'], ['2', 'Search']],
   pad: b => b === 'b' || b === 'home',

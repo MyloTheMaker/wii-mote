@@ -43,12 +43,37 @@ kbd { font: 800 .9rem/1 Rounded, sans-serif; min-width: 1.8rem; height: 1.8rem; 
 .tile b { font-size: 1.5rem; font-weight: 800; line-height: 1.1; }
 .tile.youtube { --tone: var(--red); grid-area: 1 / 1 / 3 / 3; padding: 1.8rem 2rem; }
 .tile.youtube b { font-size: 4.4rem; line-height: 1; letter-spacing: -.03em; }
-.games { --tone: #0b7a4b; } .tubi { --tone: #8a1f78; } .pluto { --tone: #14357e; } .twitch { --tone: #7440c8; }
-.kick { --tone: #356b12; } .plex { --tone: #94600a; } .roku { --tone: #5a2590; } .dailymotion { --tone: #0a6a94; }
+.games { --tone: #0b7a4b; } .steam { --tone: #22405f; } .freetv { --tone: #b3400f; } .tubi { --tone: #8a1f78; } .pluto { --tone: #14357e; } .twitch { --tone: #7440c8; }
+.kick { --tone: #356b12; } .plex { --tone: #94600a; } .xumo { --tone: #0b6f7a; } .popcornflix { --tone: #a32318; } .shout { --tone: #7a1d3c; } .cw { --tone: #1f6b3a; } .pbs { --tone: #2638a0; } .archive { --tone: #4a4a52; }
+.redbull { --tone: #1d2f63; } .retrocrush { --tone: #a01f6b; } .bilibili { --tone: #0a6a94; } .cbs { --tone: #1b2b4b; } .abc { --tone: #3b3b41; } .haystack { --tone: #8c4a00; } .newson { --tone: #0b5fa5; } .bloomberg { --tone: #4a2a86; }
+.nasa { --tone: #163a8a; } .ted { --tone: #a81c0c; } .arte { --tone: #a83c1a; } .dailymotion { --tone: #0a5f94; } .odysee { --tone: #a3204f; }
+.shelf { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1.2rem; margin: .8rem 0 1.6rem; }
+.tile.small { height: 6.4rem; } .tile.small b { font-size: 1.35rem; }
+.scroll > h1 + h2 { margin-top: 1.2rem; }
 .game .pic { background: #41525e; display: grid; place-items: center; }
 .game .pic span { color: #fff; font-weight: 800; font-size: 1.4rem; padding: 1rem; text-align: center; overflow-wrap: anywhere; }
 .game .pic img { position: absolute; inset: 0; object-fit: contain; background: #1b2731; }
 .recent { display: grid; gap: .9rem; }
+
+.asiancrush { --tone: #8f2a1a; } .miis { --tone: #2f7f95; }
+
+/* Miis */
+.mii { display: grid; place-items: center; }
+.mii span { width: 72%; aspect-ratio: 1; border-radius: 50%; background: var(--fav); color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 1.6rem; }
+.mii img { width: 100%; height: 100%; object-fit: contain; display: block; }
+#me { margin-left: auto; display: flex; align-items: center; gap: .6rem; font-size: 1.1rem; }
+#me .mii { width: 3.4rem; height: 3.4rem; margin: -1rem 0; border-radius: 50%; background: var(--card); overflow: hidden; }
+#me .mii span { font-size: 1rem; }
+#me + #clock { margin-left: 1rem; } #me:empty + #clock { margin-left: 0; }
+.tile.miis { overflow: hidden; } .tile.miis .mii { position: absolute; right: 0; top: 0; width: 72%; height: 82%; } .tile.miis b { position: relative; text-shadow: 0 .1rem .5rem rgb(0 0 0 / .55); }
+.crowd { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1.2rem; margin: .8rem 0 1.8rem; }
+.crowd .person { background: var(--card); border-radius: 1.4rem; padding: 1rem .6rem .8rem; display: grid; gap: .5rem; justify-items: center; }
+.crowd .mii { height: 12rem; width: 100%; } .crowd b { font-weight: 800; font-size: 1.1rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mii.large span { font-size: 5rem; }
+.panel.person { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 3rem; align-content: center; align-items: center; } .panel.person > * { max-width: none; } .panel.person .rows { margin-top: 1.4rem; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; background: var(--card); border-radius: 2rem; padding: 1.5rem; } .pair .mii { height: 26rem; }
+.editor { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1fr); } .editor .look { display: grid; align-content: center; justify-items: center; gap: .8rem; padding-left: 4rem; } .editor .look .mii { width: 26rem; height: 26rem; max-width: 100%; background: var(--card); border-radius: 2rem; } .editor .look .chips { margin: 0; }
+.editor .scroll { padding-left: 3rem; } .editor .row { padding: .8rem 1.4rem; font-size: 1.15rem; } .editor .chips { gap: .6rem; } .editor .chip { padding: .5rem .9rem; font-size: 1rem; }
 
 /* cards */
 .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.7rem 1.4rem; align-items: start; }

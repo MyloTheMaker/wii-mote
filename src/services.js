@@ -13,7 +13,15 @@ const SERVICES = {
   twitch: 'https://www.twitch.tv/', kick: 'https://kick.com/', redbull: 'https://www.redbull.tv/en_US', retrocrush: 'https://www.retrocrush.tv/home', asiancrush: 'https://www.asiancrush.com/home', bilibili: 'https://www.bilibili.tv/en',
   cbs: 'https://www.cbsnews.com/live/', abc: 'https://abcnews.com/live', haystack: 'https://www.haystack.tv/', newson: 'https://www.newson.us/', bloomberg: 'https://www.bloomberg.com/live/us',
   nasa: 'https://plus.nasa.gov/', ted: 'https://www.ted.com/talks', arte: 'https://www.arte.tv/en/', dailymotion: 'https://www.dailymotion.com/', odysee: 'https://odysee.com/',
+  // apps with accounts
+  discord: 'https://discord.com/app', whatsapp: 'https://web.whatsapp.com/', telegram: 'https://web.telegram.org/k/', messenger: 'https://www.messenger.com/', snapchat: 'https://www.snapchat.com/web/', teams: 'https://teams.live.com/v2/', slack: 'https://app.slack.com/client',
+  instagram: 'https://www.instagram.com/', tiktok: 'https://www.tiktok.com/', reddit: 'https://www.reddit.com/', x: 'https://x.com/', bluesky: 'https://bsky.app/', pinterest: 'https://www.pinterest.com/',
+  spotify: 'https://open.spotify.com/', ytmusic: 'https://music.youtube.com/', soundcloud: 'https://soundcloud.com/discover', applemusic: 'https://music.apple.com/',
+  gmail: 'https://mail.google.com/', outlook: 'https://outlook.live.com/owa/?nlp=1', calendar: 'https://calendar.google.com/', photos: 'https://photos.google.com/login', notion: 'https://www.notion.so/login', trello: 'https://trello.com/login',
+  xcloud: 'https://www.xbox.com/play', geforce: 'https://play.geforcenow.com/', chess: 'https://www.chess.com/',
 };
+/** These go on when somebody presses HOME. Each has a browser of its own for that. */
+const MUSIC = ['spotify', 'ytmusic', 'soundcloud', 'applemusic'];
 const address = ({ id, video, url }) => id === 'site' ? (/^https?:\/\/[^\s"]+$/i.test(url || '') ? new URL(url).href : '') : id === 'youtube' && /^[\w-]{11}$/.test(video || '') ? 'https://www.youtube.com/watch?v=' + video : SERVICES[id];
 
 function browser() {
@@ -58,6 +66,7 @@ function windows() {
       if (Number(front()) !== Number(h)) { show(h, 6); show(h, 9); raise(h); }
       return Number(front()) === Number(h);
     },
+    small: h => { show(h, 6); }, large: h => { show(h, 9); raise(h); },
     called: h => { const b = Buffer.alloc(256); const n = called(h, b, 127); return b.toString('utf16le', 0, n * 2); }, close: h => post(h, 0x10, 0, 0), box,
     of(id) { const l = []; let h = top(0); for (let i = 0; Number(h) && i < 2000; i++, h = next(h, 2)) if (visible(h) && pid(h) === id) { const [a, b, c, d] = box(h); if (c - a > 200 && d - b > 200) l.push(h); } return l; },
   };
@@ -72,25 +81,36 @@ class Services extends EventEmitter {
     const url = address(what), exe = browser();
     if (!url) throw new Error('unknown service');
     if (this.child) return 'Something is open already.';
+    if (this.parked?.id === what.id) return this.unpark();
     if (process.platform !== 'win32' || !exe) return 'This needs Microsoft Edge or Google Chrome.';
     try { this.w ||= windows(); } catch (e) { return e.message; }
-    const s = this.o.screen(), at = Date.now();
-    const c = this.child = spawn(exe, ['--app=' + url, '--user-data-dir=' + this.o.dir, '--no-first-run', '--no-default-browser-check', '--disable-background-mode', '--start-fullscreen', '--enable-spatial-navigation', '--autoplay-policy=no-user-gesture-required', `--window-position=${s.x},${s.y}`, ...(dark ? ['--force-dark-mode'] : [])], { stdio: 'ignore' });
-    this.aim = new this.o.Aim(); this.steps = new this.o.Steps(); this.tilt = false; this.seen = false; this.board = null;
-    const over = () => { if (this.child !== c) return; this.child = null; clearInterval(this.watch); this.letGo(); this.emit('open', false); if (!this.seen) this.emit('failed', "The browser window didn't open. Try again."); };
+    const s = this.o.screen(), at = Date.now(), music = MUSIC.includes(what.id); if (music) this.endParked();
+    const c = this.child = spawn(exe, ['--app=' + url, '--user-data-dir=' + this.o.dir + (music ? '-' + what.id : ''), '--no-first-run', '--no-default-browser-check', '--disable-background-mode', '--start-fullscreen', '--enable-spatial-navigation', '--autoplay-policy=no-user-gesture-required', `--window-position=${s.x},${s.y}`, ...(dark ? ['--force-dark-mode'] : [])], { stdio: 'ignore' });
+    this.aim = new this.o.Aim(); this.steps = new this.o.Steps(); this.tilt = false; this.seen = false; this.board = null; this.id = what.id;
+    const over = () => { if (this.parked?.child === c) this.parked = null; if (this.child !== c) return; this.child = null; clearInterval(this.watch); this.letGo(); this.emit('open', false); if (!this.seen) this.emit('failed', "The browser window didn't open. Try again."); };
     c.on('error', over); c.on('exit', over);
     let tried = false;
-    this.watch = setInterval(() => {
+    this.look = () => setInterval(() => {
       const l = this.w.of(c.pid);
       if (l.length && !this.seen) { this.seen = true; this.seenAt = Date.now(); this.w.raise(l[0]); }
       else if (!l.length && (this.seen || Date.now() - at > 25000)) this.stop(); // closed by hand, or it never came
       if (l.length && !tried && Date.now() - this.seenAt > 2500) { tried = true; if (!this.full(l[0]) && this.w.front() === c.pid) this.w.key(F11); }
     }, 500);
+    this.watch = this.look();
     this.emit('open', true);
     this.emit('say', 'HOME: back to the hub    A: choose    B: back    2: play or pause    Hold 2: type    1: tilt');
     return '';
   }
   full(h) { const [a, b, c, d] = this.w.box(h), s = this.o.screen(); return c - a >= s.width - 2 && d - b >= s.height - 2; }
+  /** Music stays, out of sight. */
+  park() {
+    const c = this.child, l = c && this.w.of(c.pid); if (!l?.length || !MUSIC.includes(this.id)) return this.stop();
+    clearInterval(this.watch); this.letGo(); if (this.board) this.setBoard(false); this.parked = { id: this.id, child: c, windows: l, look: this.look }; this.child = null; for (const h of l) this.w.small(h); this.emit('open', false);
+  }
+  unpark() {
+    const p = this.parked; this.parked = null; this.child = p.child; this.id = p.id; this.look = p.look; this.seen = true; this.seenAt = Date.now(); this.tilt = false; for (const h of p.windows) this.w.large(h); this.watch = this.look(); this.emit('open', true); return '';
+  }
+  endParked() { const p = this.parked; if (!p) return; this.parked = null; for (const h of p.windows) if (this.w.alive(h)) this.w.close(h); setTimeout(() => { if (p.child.exitCode === null) execFile('taskkill', ['/PID', String(p.child.pid), '/T', '/F'], () => {}); }, 4000); }
   /** Asks it to close, so that sign-ins are saved, and only insists if it doesn't. */
   stop() {
     const c = this.child;
@@ -135,7 +155,7 @@ class Services extends EventEmitter {
       return;
     }
     if (!down) return;
-    if (b === 'home') return this.stop();
+    if (b === 'home') return this.park();
     this.press(b);
     if (REPEATS.includes(b)) { const again = () => { this.press(b); this.held[b] = setTimeout(again, 110); }; this.held[b] = setTimeout(again, 400); }
   }
@@ -159,4 +179,4 @@ class Services extends EventEmitter {
     if (edge && Date.now() - (this.wheelAt || 0) > 60) { this.wheelAt = Date.now(); this.w.wheel(edge * 60); }
   }
 }
-module.exports = { ROWS, windows, Services, SERVICES, address, browser };
+module.exports = { MUSIC, ROWS, windows, Services, SERVICES, address, browser };

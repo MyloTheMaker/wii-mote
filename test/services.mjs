@@ -1,7 +1,7 @@
 /** Windows only: opens Edge on a page of our own and checks that the Wii Remote's buttons get there. */
 import http from 'node:http'; import os from 'node:os'; import path from 'node:path'; import { createRequire } from 'node:module';
 import { Aim, Steps } from '../ui/geometry.mjs';
-const { Services, SERVICES, browser } = createRequire(import.meta.url)('../src/services.js');
+const { MUSIC, Services, SERVICES, browser } = createRequire(import.meta.url)('../src/services.js');
 const heard = [], wait = ms => new Promise(r => setTimeout(r, ms));
 const page = n => `<!doctype html><title>${n}</title><body style="margin:0;background:#123"><style>a{position:absolute;width:20vw;height:20vh;background:#fff}</style>
 <a id=one href="/two" style="left:10vw;top:10vh">1</a><a id=two href="#x" style="left:40vw;top:10vh">2</a><a id=three href="#y" style="left:40vw;top:50vh">3</a>
@@ -38,4 +38,9 @@ console.log(heard.filter(t => t.startsWith('box')).join(' | ')); check('types in
 await press('2'); check('2 closes it', !s.board);
 const closed = new Promise(r => s.once('open', on => r(!on))); await press('home');
 check('HOME closes it', await Promise.race([closed, wait(9000).then(() => false)]));
+// music stays when HOME is pressed
+MUSIC.push('tune'); SERVICES.tune = SERVICES.test; await wait(1000); heard.length = 0; s.start({ id: 'tune' }, true); await until(() => heard.some(t => t.startsWith('open first')), 20000); await wait(4000); const pid = s.child?.pid;
+await press('home'); check('HOME puts music out of sight', !s.active && s.parked?.child.pid === pid && s.parked.child.exitCode === null);
+s.start({ id: 'tune' }, true); await wait(1500); check('and it comes back as it was', s.child?.pid === pid && s.w.front() === pid); heard.length = 0; await press('right'); await wait(500); check('with working buttons', heard.length > 0);
+await press('home'); const c = s.parked.child; s.endParked(); check('and it can be ended', await until(() => c.exitCode !== null || c.signalCode !== null, 9000));
 s.stop(); server.close(); process.exit(bad ? 1 : 0);

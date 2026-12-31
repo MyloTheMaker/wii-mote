@@ -1,5 +1,6 @@
 import { S, h, pick, save, go, back, now, focus, move, toast, legend, busy, sleepIn, sleepLeft } from '../core.js';
 import { ask, card, channel, seen, signIn } from './youtube.js';
+import { life, control } from '../life.js';
 import { LOOK, CAPTIONS } from '../probe.mjs';
 
 const time = s => { s = Math.max(0, Math.floor(s || 0)); const p = n => String(n).padStart(2, '0'), H = Math.floor(s / 3600); return (H ? H + ':' + p(Math.floor(s / 60) % 60) : Math.floor(s / 60)) + ':' + p(s % 60); };
@@ -59,6 +60,7 @@ const NAPS = [0, 15, 30, 60, 90];
 let nap = 0;
 const SPEEDS = [1, 1.25, 1.5, 2, .75];
 export default function player(video) {
+  if (life.media?.on) control('pause'); // the music makes way
   let v = video, p = null, run = 0, state = '', t = 0, d = 0, ad = false, skip = null, open = false, gone = false, timer, poll, soon, jump = 0, jumpTimer, speed = 1, list = [], saved = 0,
     wanted = true, fresh = 0, stuck = 0, nudges = 0, reloaded = false, looking = false, parts = [];
   const box = h('div.video'), title = h('h1'), who = h('p'), bar = h('i'), clock = h('span'), upnext = h('div.next'), note = h('div.big-note'), msg = h('div.note.over');

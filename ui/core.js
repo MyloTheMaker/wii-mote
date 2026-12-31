@@ -20,7 +20,7 @@ export function h(what, ...rest) {
 export const pick = (what, act, ...rest) => { const e = h(what, { tabIndex: -1 }, ...rest); e.dataset.f = ''; e.act = act; return e; };
 
 // ---- what it remembers
-export const S = { settings: { fullscreen: true, dark: true, style: 'pointer', speed: 1, flip: false, autoplay: true, volume: 80, quickads: true, sponsors: true, rumble: true, sites: [], hidden: [], extra: [], order: [], layout: 'tiles', sort: 'used', accent: 0, back: 'glow', wall: '', size: 1, sounds: true, clock24: false, saver: 10, city: null, swapAB: false, phone: false, pins: [], names: {}, tones: {}, gone: {}, met: false, news: 0 }, used: {}, scores: {}, later: [], history: [], follows: [], searches: [] };
+export const S = { settings: { fullscreen: true, dark: true, style: 'pointer', speed: 1, flip: false, autoplay: true, volume: 80, quickads: true, sponsors: true, rumble: true, sites: [], hidden: [], extra: [], order: [], layout: 'tiles', sort: 'used', accent: 0, back: 'glow', wall: '', size: 1, sounds: true, clock24: false, saver: 10, city: null, swapAB: false, phone: false, pins: [], names: {}, tones: {}, gone: {}, met: false, news: 0, name: '', notes: false, noteText: true, noteApps: {}, playing: false, mailShow: 'count' }, used: {}, scores: {}, later: [], history: [], follows: [], searches: [] };
 let saving;
 let shut = false;
 /** Before everything is read anew: nothing old may be written over it. */
@@ -50,7 +50,7 @@ export function blip(what) {
   try { audio ||= new AudioContext(); for (const [f, at, len] of TONES[what]) { const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + at; o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(what === 'move' ? .035 : .06, t + .006); g.gain.exponentialRampToValueAtTime(.0001, t + len); o.connect(g).connect(audio.destination); o.start(t); o.stop(t + len + .02); } } catch { /* then silent */ }
 }
 // ---- the weather, from open-meteo.com
-const SKY = c => c === 0 ? 'Clear' : c < 3 ? 'Partly cloudy' : c === 3 ? 'Cloudy' : c < 50 ? 'Fog' : c < 60 ? 'Drizzle' : c < 70 ? 'Rain' : c < 80 ? 'Snow' : c < 83 ? 'Showers' : c < 90 ? 'Snow showers' : 'Thunderstorm';
+export const SKY = c => c === 0 ? 'Clear' : c < 3 ? 'Partly cloudy' : c === 3 ? 'Cloudy' : c < 50 ? 'Fog' : c < 60 ? 'Drizzle' : c < 70 ? 'Rain' : c < 80 ? 'Snow' : c < 83 ? 'Showers' : c < 90 ? 'Snow showers' : 'Thunderstorm';
 export let sky = null;
 export async function weather() { sky = S.settings.city ? await hub.ask('weather', S.settings.city) : null; $('#sky').textContent = sky ? `${sky.now}° ${SKY(sky.code)}` : ''; }
 setInterval(weather, 20 * 60e3);
@@ -203,7 +203,7 @@ window.addEventListener('keydown', e => {
   if (b === '1') { if (!e.repeat) setMotion(!motion); } else press(b, e.repeat);
 });
 window.addEventListener('keyup', e => { const b = KEYS[e.key]; if (b) now()?.up?.(b); });
-hub.on('typed', l => { for (const k of l) if (!now()?.type?.(k) && k === 'Enter') press('a'); });
+hub.on('typed', l => { if (now()?.secret) return toast('Not over the phone: type passwords on a keyboard or here'); for (const k of l) if (!now()?.type?.(k) && k === 'Enter') press('a'); });
 // Xbox, PlayStation, Switch and the like
 let controllers = [];
 export const gamepads = () => controllers;

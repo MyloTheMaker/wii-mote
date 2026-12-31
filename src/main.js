@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, dialog, ipcMain, net, screen, session, shell, utilityProcess } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, net, safeStorage, screen, session, shell, utilityProcess } = require('electron');
 const { execFile } = require('node:child_process');
 const http = require('node:http'), fs = require('node:fs'), path = require('node:path');
 const { YouTube } = require('./youtube');
@@ -16,6 +16,8 @@ const { Phone } = require('./phone');
 const { Updater } = require('./update');
 const keep = require('./keep');
 const { Log } = require('./log');
+const { Mail } = require('./mail');
+const { Listener } = require('./listen');
 
 // Right after an update the old one may still be on its way out, so wait for it.
 let mine = app.requestSingleInstanceLock();
@@ -26,7 +28,8 @@ app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 for (const k of ['WM_OLD', 'WM_NEW']) delete process.env[k];
 const APP = 'dev.mylothemaker.wiimote', EXE = process.env.PORTABLE_EXECUTABLE_FILE || process.execPath;
 app.setAppUserModelId(APP);
-let win, wii, origin, services, probe, login, hint, phone, games, homebrew, retro, miis, pc, w32, settings = {};
+let win, wii, origin, services, probe, login, hint, phone, games, homebrew, retro, miis, pc, w32, mail, settings = {};
+const listener = new Listener();
 
 // ---- what it remembers
 const file = () => path.join(app.getPath('userData'), 'wii-mote.json');
@@ -69,7 +72,7 @@ function open() {
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, webviewTag: true, autoplayPolicy: 'no-user-gesture-required', backgroundThrottling: false },
   });
   win.removeMenu();
-  win.on('closed', () => { if (hint && !hint.isDestroyed()) hint.destroy(); if (services && services.active) services.stop(); });
+  win.on('closed', () => { if (hint && !hint.isDestroyed()) hint.destroy(); if (services) { if (services.active) services.stop(); services.endParked(); } });
   // What a pin on the taskbar starts: the .exe itself, not the temporary copy it runs from.
   if (process.platform === 'win32' && app.isPackaged) win.setAppDetails({ appId: APP, appIconPath: EXE, appIconIndex: 0, relaunchCommand: `"${EXE}"`, relaunchDisplayName: 'Wii-mote' });
   win.once('ready-to-show', () => { win.show(); afterUpdate(); });
@@ -153,7 +156,17 @@ answer('restore', async () => {
     return 'ok';
   } catch (e) { return `That didn't work: ${e.message}`; }
 });
-answer('reset', () => { settings = { met: false }; phone.stop(); save({}); });
+answer('reset', () => { settings = { met: false }; phone.stop(); mail.forget(); listener.set({}); save({}); });
+// ---- mail, messages from other programs and what they play. All of it only after somebody switched it on.
+const lookAtMail = async () => { if (!mail.list.length) return; await mail.look(); send('mail', mail.state()); };
+answer('mail', what => { if (what === 'look' || !mail.at) lookAtMail(); return mail.state(); });
+answer('mail-add', async o => { try { await mail.add(o || {}); send('mail', mail.state()); return ''; } catch (e) { return e.refused ? `Refused: ${e.message || 'wrong address or password'}` : e.code ? 'Couldn’t reach the mail server' : e.message; } });
+answer('mail-remove', id => { mail.remove(id); send('mail', mail.state()); });
+answer('mail-read', async o => { try { return { text: await mail.read(o) }; } catch { return { error: 'Couldn’t get it right now.' }; } });
+setInterval(lookAtMail, 10 * 60e3);
+for (const e of ['media', 'note', 'gone', 'access']) listener.on(e, x => send(e, x));
+answer('listen', o => { listener.set({ notes: !!o.notes, media: !!o.media }); return { notes: listener.notes, media: listener.media, access: listener.access }; });
+answer('media', what => listener.say(what));
 answer('report', what => {
   if (what === 'log') { if (!fs.existsSync(log.file)) fs.writeFileSync(log.file, 'No problems so far.\n'); shell.showItemInFolder(log.file); return; }
   shell.openExternal('https://github.com/MyloTheMaker/wii-mote/issues/new?' + new URLSearchParams({ body: `What happened:\n\n\nWhat did you expect:\n\n\nWii-mote ${app.getVersion()}, Windows ${require('node:os').release()}` }));
@@ -244,6 +257,9 @@ async function prepare() {
   probe = await import('../ui/probe.mjs');
   const { Aim, Steps } = await import('../ui/geometry.mjs');
   miis = new Miis({ fetch: (u, o) => net.fetch(u, { ...o, credentials: 'omit' }), dir: path.join(app.getPath('userData'), 'miis'), dolphin: () => games.wiis() });
+  // The password for mail is kept by Windows' own means: only this user on this PC can open it.
+  const safe = safeStorage.isEncryptionAvailable() && (process.platform !== 'linux' || safeStorage.getSelectedStorageBackend() !== 'basic_text');
+  mail = new Mail({ file: path.join(app.getPath('userData'), 'mail.bin'), lock: safe ? s => safeStorage.encryptString(s) : null, open: b => safeStorage.decryptString(b) });
   phone = new Phone({ file: path.join(app.getPath('userData'), 'phone.txt') });
   phone.on('pad', p => route(p, 'phone'));
   phone.on('text', t => { if (services.active) services.text(t); else if (win.isFocused()) send('typed', [...t]); });
@@ -292,7 +308,7 @@ setInterval(() => { if (!win || win.isDestroyed() || !game || !game.window || w3
 /** HOME held for five seconds: everything that was opened from here closes, and the main menu is back. */
 function closeAll() {
   letKeysGo();
-  if (services.active) services.stop();
+  if (services.active) services.stop(); services.endParked();
   if (login) login.close();
   const h = game && game.window;
   if (h && w32.alive(h)) {
@@ -466,4 +482,4 @@ app.whenReady().then(async () => {
 });
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
 app.on('window-all-closed', () => app.quit());
-app.on('will-quit', () => { if (phone) phone.stop(); if (wii) wii.stop(); });
+app.on('will-quit', () => { listener.stop(); if (phone) phone.stop(); if (wii) wii.stop(); });

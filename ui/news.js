@@ -7,4 +7,11 @@ export default [[
   'Save a backup of your settings, tiles, games and Miis, and bring it back on another PC.',
   'The screen no longer turns itself off while you play with a remote.',
   'Settings survive a power cut, and Wii-mote gets back up by itself if something breaks.',
+], [
+  'Tell Wii-mote your name, and it says hello.',
+  'The new Today page has the day, the weather, what’s playing and what you can carry on with.',
+  'Link apps: Discord, WhatsApp, Spotify, Instagram and two dozen more get a tile of their own.',
+  'If you like, Today sums up your new mail in a sentence or two. It’s off until you link your mail.',
+  'It can also show new messages from Discord and other programs on this PC, if you switch that on.',
+  'Music keeps playing when you press HOME.',
 ]];

@@ -11,7 +11,7 @@ const GROUPS = {
   'Science and documentaries': { nasa: 'NASA+', ted: 'TED', arte: 'Arte' },
   Videos: { dailymotion: 'Dailymotion', odysee: 'Odysee' },
 };
-const open = async what => { toast('Opening it'); const e = await hub.ask('service', what); if (e) toast(e); };
+export const open = async (what, quiet) => { if (!quiet) toast('Opening it'); const e = await hub.ask('service', what); if (e) toast(e); };
 export const openSite = url => open({ id: 'site', url });
 /** In the main menu from the start: these. The others can be put there in Settings. */
 const FIRST = ['tubi', 'pluto', 'twitch', 'kick'];

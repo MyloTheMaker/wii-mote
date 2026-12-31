@@ -60,6 +60,8 @@ class PcGames {
     this.busy.set(id, what);
     try {
       const add = what === 'install', code = await this.o.run([add ? 'install' : 'uninstall', '--id', id, '--exact', '--source', 'winget', '--silent', '--disable-interactivity', '--accept-source-agreements', ...(add ? ['--accept-package-agreements'] : [])]);
+      // some uninstallers go on for a moment after they've said they're done
+      for (let i = 0; !add && code === 0 && i < 40 && this.file(g); i++) await new Promise(r => setTimeout(r, 500));
       if (code === 0 || (add && this.file(g))) return '';
       return `Windows couldn't ${what} ${g.name} (code ${(code >>> 0).toString(16)}).`;
     } catch (e) { return e.code === 'ENOENT' ? 'This needs “App Installer” from the Microsoft Store.' : e.message; } finally { this.busy.delete(id); }

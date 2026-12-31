@@ -142,6 +142,14 @@ hub.on('game', g => {
   };
   go(asking);
 });
+export let update = { version: '', busy: false, percent: 0, problem: '' };
+export const install = () => { if (!update.busy) hub.ask('update', 'install'); };
+hub.on('update', u => {
+  if (u.version && u.version !== update.version) toast(`Update ${u.version} is ready. It's in the main menu`);
+  else if (u.problem && update.busy) toast(`The update didn't work: ${u.problem}`);
+  update = u; now()?.updates?.();
+});
+export const updateText = () => update.busy ? update.percent < 100 ? `Downloading ${update.percent}%` : 'Restarting…' : update.version ? `Update to ${update.version}` : '';
 hub.on('mainmenu', () => { asking = null; press('home'); });
 hub.on('service', s => { if (s.failed) toast(s.failed); else if (!s.on) { hub.ask('aim', motion); now()?.show?.(); } });
 const KEYS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'a', Escape: 'b', Backspace: 'b', Home: 'home', '+': 'plus', '=': 'plus', '-': 'minus', PageUp: 'plus', PageDown: 'minus', ' ': 'a', 1: '1', 2: '2' };

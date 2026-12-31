@@ -1,0 +1,8 @@
+const test = require('node:test'), assert = require('node:assert'), fs = require('node:fs'), os = require('node:os'), path = require('node:path'), { createHash } = require('node:crypto');
+const { Updater, newer } = require('../src/update');
+const data = Buffer.from('a new version'), sum = createHash('sha256').update(data).digest('hex');
+const make = (o = {}) => new Updater({ version: '1.0.9', portable: 'x.exe', dir: path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'up')), 'd'), fetch: async u => u.includes('api.') ? Response.json({ tag_name: 'v1.0.10', assets: [{ name: 'Wii-mote.exe', size: data.length, digest: 'sha256:' + (o.sum || sum), browser_download_url: o.url || 'https://github.com/MyloTheMaker/wii-mote/releases/download/v1.0.10/Wii-mote.exe' }] }) : new Response(data), ...o });
+test('compares versions as numbers', () => { assert.ok(newer('1.0.10', '1.0.9')); assert.ok(!newer('1.0.9', '1.0.9')); assert.ok(!newer('1.0.9', '1.1.0')); });
+test('finds, downloads and checks a new version', async () => { const u = make(); assert.equal(await u.check(), '1.0.10'); let p; const f = await u.get(x => { p = x; }); assert.deepEqual(fs.readFileSync(f), data); assert.equal(p, 1); });
+test('stays when there is nothing newer', async () => assert.equal(await make({ version: '1.0.10' }).check(), ''));
+test('refuses a damaged download and one from elsewhere', async () => { const u = make({ sum: '0'.repeat(64) }); await u.check(); await assert.rejects(u.get(), /damaged/); assert.deepEqual(fs.readdirSync(u.o.dir), []); assert.equal(await make({ url: 'https://example.com/Wii-mote.exe' }).check(), ''); });

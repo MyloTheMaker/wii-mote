@@ -6,6 +6,7 @@ const { YouTube } = require('./youtube');
 const { Manager } = require('./remote/manager');
 const { Services, windows } = require('./services');
 const { Games, RUNS, DISC } = require('./games');
+const { Updater } = require('./update');
 
 if (!app.requestSingleInstanceLock()) app.quit();
 let win, wii, origin, services, probe, login, hint, games, w32, settings = {};
@@ -198,6 +199,34 @@ answer('endgame', () => { if (game && game.window && w32.alive(game.window)) w32
 
 answer('service', x => services.start(x, settings.dark !== false));
 
+// ---- updates
+const update = { version: '', busy: false, percent: 0, problem: '' };
+let updater;
+const told = () => { send('update', update); return update; };
+async function lookForUpdate() {
+  if (!updater || update.busy) return update;
+  try { update.version = await updater.check(); update.problem = ''; } catch (e) { update.problem = e.message; }
+  return told();
+}
+answer('update', async what => {
+  if (what === 'check') return lookForUpdate();
+  if (what !== 'install' || !updater || update.busy) return update;
+  if (!updater.next) await lookForUpdate();
+  if (!updater.next) return update;
+  Object.assign(update, { busy: true, percent: 0, problem: '' }); told();
+  try {
+    await updater.get(p => { const n = Math.floor(p * 100); if (n !== update.percent) { update.percent = n; told(); } });
+    updater.install();
+    setTimeout(() => app.quit(), 400);
+  } catch (e) { Object.assign(update, { busy: false, problem: e.message }); told(); }
+  return update;
+});
+function updates() {
+  if (!app.isPackaged || process.platform !== 'win32') return;
+  updater = new Updater({ version: app.getVersion(), fetch: (u, o) => net.fetch(u, o), dir: path.join(app.getPath('userData'), 'update'), portable: process.env.PORTABLE_EXECUTABLE_FILE || '' });
+  setTimeout(lookForUpdate, 4000); setInterval(lookForUpdate, 4 * 3600e3);
+}
+
 // ---- pairing, in a process of its own
 let pairing = null;
 function pair(job) {
@@ -240,6 +269,7 @@ app.whenReady().then(async () => {
   await prepare();
   await serve();
   open();
+  updates();
   remotes();
 });
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });

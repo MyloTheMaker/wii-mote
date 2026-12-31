@@ -1,5 +1,5 @@
 import { account, signIn, signOut } from './youtube.js';
-import { S, h, pick, save, look, toast, now } from '../core.js';
+import { S, h, pick, save, look, toast, now, update, updateText, install } from '../core.js';
 
 export default function settings() {
   const o = S.settings;
@@ -11,6 +11,13 @@ export default function settings() {
   const version = h('p.quiet');
   hub.ask('version').then(v => { version.textContent = 'Wii-mote ' + v; });
   hub.on('window', w => { o.fullscreen = w.fullscreen; full.lastChild.textContent = full.said(); if (now()?.el === el) save(); });
+  const news = h('em');
+  const updates = pick('button.row', async () => {
+    if (update.version) return install();
+    news.textContent = 'Looking…';
+    const u = await hub.ask('update', 'check');
+    news.textContent = u.problem ? "Couldn't reach GitHub" : u.version ? updateText() : "You're up to date";
+  }, h('span', 'Updates'), news);
   const me = h('em'), who = () => { me.textContent = account.name || 'Sign in'; };
   let out = false;
   const user = pick('button.row', async () => { if (!account.name) await signIn(); else if (out) { await signOut(); out = false; } else { out = true; me.textContent = 'Press again to sign out'; return; } who(); }, h('span', 'YouTube account'), me);
@@ -23,6 +30,9 @@ export default function settings() {
     row('Tilt moves', () => o.style === 'pointer' ? 'A pointer' : 'Step by step', () => { o.style = o.style === 'pointer' ? 'steps' : 'pointer'; }),
     row('Tilt speed', () => (SPEED.find(s => s[0] === o.speed) || SPEED[1])[1], () => { o.speed = SPEED[(SPEED.findIndex(s => s[0] === o.speed) + 1) % 3][0]; }),
     row('Tilt up and down', () => o.flip ? 'Reversed' : 'Normal', flip('flip')),
-    row('Clear watch and search history', () => sure ? 'Press again to clear' : S.history.length || S.searches.length ? '' : 'Empty', () => { if (sure) { S.history = []; S.searches = []; toast('History cleared'); } sure = !sure && !!(S.history.length || S.searches.length); })), version);
-  return { el };
+    row('Clear watch and search history', () => sure ? 'Press again to clear' : S.history.length || S.searches.length ? '' : 'Empty', () => { if (sure) { S.history = []; S.searches = []; toast('History cleared'); } sure = !sure && !!(S.history.length || S.searches.length); }),
+    updates), version);
+  const s = { el, updates() { news.textContent = updateText() || 'Look now'; } };
+  s.updates();
+  return s;
 }

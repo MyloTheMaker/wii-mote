@@ -1,4 +1,4 @@
-import { S, h, pick, start, go, save, look, toast, shortcut, pads } from './core.js';
+import { S, h, pick, start, go, save, look, toast, shortcut, pads, install, updateText } from './core.js';
 import youtube, { card } from './apps/youtube.js';
 import games from './apps/games.js';
 import services from './apps/services.js';
@@ -11,18 +11,20 @@ const APPS = [youtube, games, ...services];
 const says = h('small');
 const dark = pick('button.chip', () => { S.settings.dark = !S.settings.dark; look(); save(); hubScreen.show(); });
 const recent = h('section.recent');
+const fresh = pick('button.chip.set', install);
 const hubScreen = {
   el: h('div.hub.scroll',
     h('div.tiles', APPS.map(a => pick(`button.tile.${a.id}`, () => a.open(), h('b', a.name)))),
-    h('div.chips',
+    h('div.chips', fresh,
       pick('button.chip', () => go(remote()), 'Wii Remote ', says),
       dark, pick('button.chip', () => go(settings()), 'Settings'), pick('button.chip', () => hub.ask('quit'), 'Quit')),
     recent),
   legend: () => [['a', 'Choose'], ['2', 'Search']],
   pad: b => b === 'b' || b === 'home',
   remotes() { const r = pads().remotes[0]; says.textContent = r ? r.battery >= 0 ? `${r.battery}%` : 'connected' : 'not connected'; },
+  updates() { fresh.textContent = updateText(); fresh.hidden = !fresh.textContent; },
   show() {
-    this.remotes();
+    this.remotes(); this.updates();
     dark.textContent = S.settings.dark ? 'Light mode' : 'Dark mode';
     const l = S.history.filter(v => v.d && v.t > 15 && v.t < v.d * .95).slice(0, 4);
     recent.replaceChildren(...(l.length ? [h('h2', 'Keep watching'), h('div.grid', l.map(v => card(v)))] : []));

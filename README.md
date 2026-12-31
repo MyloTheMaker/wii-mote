@@ -4,6 +4,10 @@ A TV-style hub for Windows, driven by a Wii Remote: YouTube, free streaming serv
 
 **[Download Wii-mote.exe](https://github.com/MyloTheMaker/wii-mote/releases/latest)**. The app isn't signed, so Windows may warn you: choose *More info*, then *Run anyway*.
 
+## Updates
+
+The app looks for a new version when it starts and every four hours. When there is one, **Update to …** appears in the main menu: choose it, and it downloads, replaces itself and starts again. *Settings > Updates* looks right away. Versions without *Updates* in their settings can't do this yet and have to be replaced by hand once.
+
 ## Connecting the remote
 
 Turn on Bluetooth, open **Wii Remote** in the hub, choose **Connect** and press the red SYNC button next to the batteries. You only do this once. After that, any button on the remote brings it back. Hold its power button to turn it off.

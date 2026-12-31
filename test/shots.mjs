@@ -107,6 +107,9 @@ if (!live) {
   await press('down', 'right', 'a'); await shot('15-hub-light'); check('light mode', !await page.evaluate(() => document.documentElement.classList.contains('night'))); await press('a');
   await press('right', 'a'); await press('a'); await wait(900); check('signs in from Settings', /Test Person/.test(await page.locator('.panel').innerText())); await shot('14-settings');
   await press('b', 'up', 'left', 'left', 'left', 'a'); await wait(900); console.log('chips', (await page.locator('.scroll:visible .chips').innerText()).replace(/\n/g, ' ')); check('subscriptions show up', /Subscriptions/.test(await page.locator('.scroll:visible .chips').innerText())); await shot('17-signed-in');
+  // an update
+  await press('home'); await send('update', { version: '9.9.9', busy: false, percent: 0, problem: '' }); check('offers an update', await page.locator('.chip', { hasText: 'Update to 9.9.9' }).isVisible()); await shot('20-update');
+  await send('update', { version: '9.9.9', busy: true, percent: 42, problem: '' }); check('shows the download', await page.locator('.chip', { hasText: 'Downloading 42%' }).isVisible()); await send('update', { version: '', busy: false, percent: 0, problem: '' });
   // games
   await press('home'); await wait(300); await press('right');
   check('Games is beside YouTube', await on() === 'Games');

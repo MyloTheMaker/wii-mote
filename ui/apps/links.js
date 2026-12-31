@@ -7,7 +7,7 @@ import discord from './discord.js';
 const GROUPS = {
   Chat: { discord: 'Discord', whatsapp: 'WhatsApp', telegram: 'Telegram', messenger: 'Messenger', snapchat: 'Snapchat', gmessages: 'Google Messages', teams: 'Teams', slack: 'Slack', meet: 'Google Meet', zoom: 'Zoom' },
   Social: { instagram: 'Instagram', tiktok: 'TikTok', reddit: 'Reddit', facebook: 'Facebook', threads: 'Threads', x: 'X', bluesky: 'Bluesky', pinterest: 'Pinterest', tumblr: 'Tumblr' },
-  Music: { spotify: 'Spotify', ytmusic: 'YouTube Music', soundcloud: 'SoundCloud', applemusic: 'Apple Music', amazonmusic: 'Amazon Music', deezer: 'Deezer', tidal: 'Tidal', pandora: 'Pandora', bandcamp: 'Bandcamp' },
+  Music: { spotify: 'Spotify', ytmusic: 'YouTube Music', soundcloud: 'SoundCloud', applemusic: 'Apple Music', amazonmusic: 'Amazon Music', deezer: 'Deezer', pandora: 'Pandora', bandcamp: 'Bandcamp' },
   'Subscriptions you have': { netflix: 'Netflix', disney: 'Disney+', prime: 'Prime Video', hulu: 'Hulu', hbomax: 'HBO Max', peacock: 'Peacock', paramount: 'Paramount+', appletv: 'Apple TV', crunchyroll: 'Crunchyroll', youtubetv: 'YouTube TV', espn: 'ESPN' },
   'Mail and plans': { gmail: 'Gmail', outlook: 'Outlook', calendar: 'Google Calendar', photos: 'Google Photos', drive: 'Google Drive', proton: 'Proton Mail', yahoomail: 'Yahoo Mail', icloudweb: 'iCloud', notion: 'Notion', trello: 'Trello' },
   Games: { xcloud: 'Xbox Cloud Gaming', geforce: 'GeForce NOW', luna: 'Amazon Luna', chess: 'Chess.com', lichess: 'Lichess', modrinth: 'Modrinth', curse: 'CurseForge', steamchat: 'Steam Chat' },

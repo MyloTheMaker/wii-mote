@@ -186,7 +186,7 @@ export default function player(video) {
     const mine = ++run;
     clearInterval(poll); cancel(); p?.end(); p = null; box.replaceChildren(); msg.classList.remove('on'); clearTimeout(jumpTimer);
     v = next; list = []; state = 'loading'; t = d = jump = 0; ad = false; skip = null; open = false; if (!again) { speed = 1; reloaded = false; } wanted = true; over = false; fresh = Date.now(); stuck = nudges = 0; el.classList.remove('open');
-    b.speed.textContent = `Speed ${speed}×`; upnext.replaceChildren(); draw(); wake(); if (now() === s) legend();
+    tellDiscord(); b.speed.textContent = `Speed ${speed}×`; upnext.replaceChildren(); draw(); wake(); if (now() === s) legend();
     const was = seen(v.id), at = from ?? (was && was.d && was.t > 15 && was.t < was.d * .95 ? was.t : 0);
     ask('related', { id: v.id }).then(r => {
       if (mine !== run) return;
@@ -236,10 +236,10 @@ export default function player(video) {
     el, bare: true, stir: () => wake(),
     scope: () => msg.classList.contains('on') ? msg : hud,
     legend: () => open ? [['a', 'Choose'], ['b', 'Close']] : [['a', 'Play / pause'], ['dpad', 'Skip, more'], ['plus', 'Louder'], ['minus', 'Quieter'], ['b', 'Back']],
-    show() { if (gone) return; if (!run) load(v); else { el.classList.add('awake'); draw(); } },
+    show() { if (gone) return; if (!run) load(v); else { tellDiscord(); el.classList.add('awake'); draw(); } },
     awake: () => state === 'playing' || state === 'loading', playPause: () => toggle(),
     doze() { wanted = false; p?.pause(); cancel(); remember(); el.classList.add('awake'); },
-    hide() { if (s.left) return; wanted = false; p?.pause(); cancel(); remember(); },
+    hide() { hub.ask('doing', null); if (s.left) return; wanted = false; p?.pause(); cancel(); remember(); },
     pad(k, again) {
       if (k === 'plus' || k === 'minus') { volume(k === 'plus' ? 5 : -5); return true; }
       if (msg.classList.contains('on')) { if (k === 'b') { leave(); return true; } return false; }
@@ -256,6 +256,7 @@ export default function player(video) {
       return true;
     },
   };
+  function tellDiscord() { hub.ask('doing', { details: 'Watching YouTube', state: S.settings.titles ? v.title : '' }); }
   function leave(home) { remember(); gone = true; s.left = true; run++; clearInterval(poll); clearTimeout(timer); clearTimeout(jumpTimer); cancel(); p?.end(); p = null; if (!home) back(); }
   el.querySelector('.shield').addEventListener('click', () => { if (skip) skipAd(); else if (ad) return; else if (open) toggle(); else show(); });
   return s;

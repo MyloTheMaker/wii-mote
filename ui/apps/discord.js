@@ -43,6 +43,6 @@ export default function discord() {
       if (now() === s && at >= 0 && old[at].parentElement !== top) { const n = [...s.el.querySelectorAll('[data-f]')]; focus(n[Math.min(at, n.length - 1)], 'pointer'); }
     }, show() { s.life(); refresh(); },
   };
-  top.append(pick('button.row', () => open({ id: 'discord' }), h('span', 'Open Discord', h('small', 'Friends, chats and calls. The first time, scan the code with your phone'))), pick('button.row', () => go(addServer(() => s.life())), h('span', 'Link a server', h('small', 'See who’s online'))), pick('button.row', () => go(showing()), h('span', 'Show what I’m doing', h('small', 'On your Discord profile'))));
+  top.append(pick('button.row', () => open({ id: 'discord' }), h('span', 'Open Discord', h('small', 'Friends, chats and calls'))), pick('button.row', () => go(addServer(() => s.life())), h('span', 'Link a server', h('small', 'See who’s online'))), pick('button.row', () => go(showing()), h('span', 'Show what I’m doing', h('small', 'On your Discord profile'))));
   return s;
 }

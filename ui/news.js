@@ -18,4 +18,6 @@ export default [[
   'Discord has a page of its own: link a server and see who’s online, what they play and where they talk.',
   'Your Discord profile can say what you’re playing or watching in Wii-mote, if you like.',
   'More than thirty more apps to link: Google Messages, Facebook, Netflix, Disney+, Crunchyroll, Steam Chat, Modrinth, GitHub and more.',
+], [
+  'Showing what you’re doing on Discord is one switch now: Link apps, Discord, Show what I’m doing.',
 ]];

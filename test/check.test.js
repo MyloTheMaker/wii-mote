@@ -1,0 +1,2 @@
+const test = require('node:test'), assert = require('node:assert'), fs = require('node:fs'), path = require('node:path'), { spawnSync } = require('node:child_process');
+test('every file of the main process can be read', () => { const d = path.join(__dirname, '../src'); for (const f of fs.readdirSync(d, { recursive: true }).filter(f => f.endsWith('.js'))) { const r = spawnSync(process.execPath, ['--check', path.join(d, f)], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); } });

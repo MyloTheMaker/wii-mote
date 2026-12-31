@@ -3,6 +3,8 @@ const net = require('node:net'), path = require('node:path');
 /** Who's online in a server. Discord gives that to anyone, for servers that have their widget switched on. No sign-in, no token. */
 const API = 'https://discord.com/api/v10', SNOW = /^\d{17,20}$/;
 const words = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '').trim().slice(0, n);
+/** Wii-mote's own number at Discord. Not a secret: every app sends its own along. */
+const APP = '1588198446148485234';
 class Servers {
   constructor(o) { this.o = o; this.kept = new Map(); }
   async get(u) { const r = await this.o.fetch(API + u, { signal: AbortSignal.timeout(12000) }); return { code: r.status, d: await r.json().catch(() => ({})) }; }
@@ -51,4 +53,4 @@ class Presence {
     this.write(1, { cmd: 'SET_ACTIVITY', nonce: String(Date.now()), args: { pid: process.pid, activity: what ? { details: two(what.details), state: two(what.state), timestamps: { start: this.since || Date.now() } } : null } });
   }
 }
-module.exports = { Servers, Presence, door };
+module.exports = { APP, Servers, Presence, door };

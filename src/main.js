@@ -18,7 +18,7 @@ const keep = require('./keep');
 const { Log } = require('./log');
 const { Mail } = require('./mail');
 const { Listener } = require('./listen');
-const { Servers, Presence } = require('./discord');
+const { APP: DISCORD, Servers, Presence } = require('./discord');
 
 // Right after an update the old one may still be on its way out, so wait for it.
 let mine = app.requestSingleInstanceLock();
@@ -171,12 +171,12 @@ answer('listen', o => { listener.set({ notes: !!o.notes, media: !!o.media }); re
 const discord = new Servers({ fetch: (u, o) => net.fetch(u, { ...o, credentials: 'omit' }) });
 answer('discord', ids => Promise.all((Array.isArray(ids) ? ids : []).slice(0, 10).map(id => discord.look(String(id)))));
 answer('discord-find', async t => { try { return await discord.find(t); } catch { return { problem: 'Couldn’t reach Discord' }; } });
-answer('discord-show', id => { profile.use(String(id || '')); });
+answer('discord-show', on => { profile.use(on === true ? DISCORD : ''); });
 answer('discord-state', () => ({ state: profile.state, name: profile.name }));
 /** What the profile says: the game that's in front, else what the pages report */
 let doing = null, playing = '';
 answer('doing', x => { doing = x ? { details: String(x.details || ''), state: String(x.state || '') } : null; });
-setInterval(() => { if (profile.id && win && !win.isDestroyed()) profile.show(game && playing && !win.isFocused() ? { details: `Playing ${playing}` } : doing); }, 3000);
+setInterval(() => { if (profile.id && win && !win.isDestroyed()) profile.show(game && playing && !win.isFocused() ? { details: `Playing ${playing}` } : doing || (win.isFocused() ? { details: 'In the main menu' } : null)); }, 3000);
 answer('media', what => listener.say(what));
 answer('report', what => {
   if (what === 'log') { if (!fs.existsSync(log.file)) fs.writeFileSync(log.file, 'No problems so far.\n'); shell.showItemInFolder(log.file); return; }

@@ -10,24 +10,20 @@ export const upTo = p => p.room ? `In ${p.room}` : p.doing || SAY[p.status];
 export const people = () => { const have = new Set(); return life.servers.flatMap(s => (s.people || []).map(p => ({ ...p, server: s.name }))).filter(p => !have.has(p.name) && have.add(p.name)); };
 export async function refresh() { const l = S.settings.servers; life.servers = l.length ? await hub.ask('discord', l.map(s => s.id)) : []; life.servers = life.servers.map((s, i) => ({ ...s, name: s.name || l[i]?.name })); now()?.life?.(); }
 setInterval(() => { if (S.settings.servers.length && document.hasFocus()) refresh(); }, 90e3);
-const send = () => hub.ask('discord-show', S.settings.discordShow ? S.settings.discordId : '');
+const send = () => hub.ask('discord-show', S.settings.discordShow);
 
 function addServer(done) {
   return { el: h('div.panel.scroll', h('h1', 'Link a server'), h('p.big', 'You need an invite to it, like discord.gg/AbC123, or its server ID.'), h('p.quiet', 'The server has to share who’s online: its owner switches that on in Discord, under Server Settings, Widget (or Engagement), Enable Server Widget. Discord then shows it to anyone who has the ID.'),
     h('div.rows', pick('button.row', () => { const t = typing({ title: 'Invite or server ID', hint: 'discord.gg/…', max: 120, wide: 'discord.gg/', go: 'Link', async done(x) { if (!x) return; const r = await busy(hub.ask('discord-find', x)); if (r.problem && !r.off) return toast(r.problem); const l = S.settings.servers; if (!l.some(s => s.id === r.id)) l.push({ id: r.id, name: r.name }); save(); toast(r.off ? `${r.name} is linked. ${r.problem}` : `${r.name} is linked`); if (now() === t) { back(); back(); } refresh(); done?.(); } }); go(t); }, h('span', 'Type it', h('small', 'Big and small letters matter: a keyboard or your phone is easiest'))))) };
 }
 function showing() {
-  const o = S.settings, rows = h('div.rows'), note = h('p.quiet');
-  const row = (name, said, act) => pick('button.row', async () => { await act(); save(); await s.draw(); }, h('span', name), h('em', said));
-  const ask = () => go(typing({ title: 'Application ID', start: o.discordId, hint: '18 or 19 digits', max: 20, wide: '0', go: 'Done', async done(t) { t = t.replace(/\D/g, ''); if (t && !/^\d{17,20}$/.test(t)) return toast('That isn’t an application ID'); o.discordId = t; o.discordShow = !!t; save(); await send(); back(); setTimeout(() => s.draw(), 1500); } }));
+  const o = S.settings, rows = h('div.rows'), note = h('p.quiet'); let watch;
+  const row = (name, said, act) => { const e = pick('button.row', async () => { await act(); save(); e.lastChild.textContent = said(); s.look(); }, h('span', name), h('em', said())); return e; };
+  rows.append(row('Show it', () => o.discordShow ? 'On' : 'Off', () => { o.discordShow = !o.discordShow; return send(); }), row('Titles of videos, too', () => o.titles ? 'Yes' : 'No', () => { o.titles = !o.titles; }));
   const s = {
-    el: h('div.panel.scroll', h('h1', 'Show what I’m doing'), h('p.big', 'Your Discord profile can say which game or service is on in Wii-mote.'), rows, note, h('ol', h('li', 'On ', h('b', 'discord.com/developers/applications'), ', choose New Application and call it Wii-mote. It’s free.'), h('li', 'Copy its ', h('b', 'Application ID'), ' and type it here. Never the token or the secret.'), h('li', 'Keep the Discord app running on this PC.'))),
-    async draw() {
-      const at = Math.max(0, [...rows.children].findIndex(e => e.classList.contains('on'))), x = await hub.ask('discord-state');
-      note.textContent = !o.discordShow ? '' : { on: `Connected as ${x.name || 'you'}.`, waiting: 'Waiting for the Discord app on this PC.', wrong: 'Discord doesn’t know that ID.' }[x.state] || '';
-      rows.replaceChildren(row('Show it', o.discordShow ? 'On' : 'Off', () => { if (!o.discordId) return ask(); o.discordShow = !o.discordShow; return send(); }), row('Titles of videos, too', o.titles ? 'Yes' : 'No', () => { o.titles = !o.titles; }), pick('button.row', ask, h('span', 'Application ID'), h('em', o.discordId || 'None yet')));
-      if (now() === s) focus(rows.children[at], true);
-    }, show() { s.draw(); },
+    el: h('div.panel.scroll', h('h1', 'Show what I’m doing'), h('p.big', 'Your Discord profile can say which game or service is on in Wii-mote. Everybody who can see your profile can read that.'), rows, note),
+    async look() { const x = await hub.ask('discord-state'); note.textContent = !o.discordShow ? '' : x.state === 'on' ? `Connected as ${x.name || 'you'}. If it doesn’t show up, switch on activity sharing in Discord’s settings, under Activity Privacy.` : x.state === 'wrong' ? 'Discord didn’t accept Wii-mote just now.' : 'Waiting for the Discord app. It has to run on this PC.'; },
+    show() { s.look(); clearInterval(watch); watch = setInterval(s.look, 2000); }, hide() { clearInterval(watch); },
   };
   return s;
 }

@@ -112,7 +112,7 @@ const places = () => [
 shortcut({ 2: () => { if (now().bare) return; if (now() === hubScreen) go(find(places())); else youtube.find(); } });
 
 const first = await start();
-begin(); refresh(); if (S.settings.discordShow) hub.ask('discord-show', S.settings.discordId);
+begin(); refresh(); if (S.settings.discordShow) hub.ask('discord-show', true);
 go(hubScreen);
 if (first) go(welcome());
 else if (!S.settings.met || S.settings.news < NEWS.length) { S.settings.met = true; go(news()); }

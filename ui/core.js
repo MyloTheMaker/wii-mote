@@ -20,7 +20,7 @@ export function h(what, ...rest) {
 export const pick = (what, act, ...rest) => { const e = h(what, { tabIndex: -1 }, ...rest); e.dataset.f = ''; e.act = act; return e; };
 
 // ---- what it remembers
-export const S = { settings: { fullscreen: true, dark: true, style: 'pointer', speed: 1, flip: false, autoplay: true, volume: 80, quickads: true, sponsors: true, rumble: true, sites: [], hidden: [], extra: [], order: [], layout: 'tiles', sort: 'used', accent: 0, back: 'glow', wall: '', size: 1, sounds: true, clock24: false, saver: 10, city: null, swapAB: false, phone: false, pins: [], names: {}, tones: {}, gone: {}, met: false, news: 0, name: '', notes: false, noteText: true, noteApps: {}, playing: false, mailShow: 'count', servers: [], discordShow: false, discordId: '', titles: false }, used: {}, scores: {}, later: [], history: [], follows: [], searches: [] };
+export const S = { settings: { fullscreen: true, dark: true, style: 'pointer', speed: 1, flip: false, autoplay: true, volume: 80, quickads: true, sponsors: true, rumble: true, sites: [], hidden: [], extra: [], order: [], layout: 'tiles', sort: 'used', accent: 0, back: 'glow', wall: '', size: 1, sounds: true, clock24: false, saver: 10, city: null, swapAB: false, phone: false, pins: [], names: {}, tones: {}, gone: {}, met: false, news: 0, name: '', notes: false, noteText: true, noteApps: {}, playing: false, mailShow: 'count', servers: [], discordShow: false, titles: false }, used: {}, scores: {}, later: [], history: [], follows: [], searches: [] };
 let saving;
 let shut = false;
 /** Before everything is read anew: nothing old may be written over it. */

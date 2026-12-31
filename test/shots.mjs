@@ -14,7 +14,8 @@ const app = await _electron.launch(exe ? { executablePath: exe, args: extra } : 
 const page = await app.firstWindow();
 const bad = [];
 page.on('pageerror', e => bad.push(e.message)); page.on('console', m => (m.type() === 'error' || m.text().startsWith('player')) && console.log('console:', m.text()));
-await app.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows()[0]; w.setFullScreen(false); w.setContentSize(1280, 720); });
+await page.waitForSelector('.hub');
+await app.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows().find(w => /:\d+\/$/.test(w.webContents.getURL())); w.setFullScreen(false); w.setContentSize(1280, 720); });
 if (!live) {
   await app.evaluate(({ ipcMain }) => {
     const T = ['Building a treehouse with only hand tools', 'The quietest room in the world', 'Speedrunning a game nobody finished', 'Four hours of rain on a tin roof', 'Why old arcades smelled like that', 'I restored a 1980s synthesizer', 'Every bridge in one city, ranked by how much I like walking over it on a cold morning', 'Tiny kitchen, big soup'];
@@ -34,7 +35,7 @@ if (!live) {
     window.onYouTubeIframeAPIReady();` }));
 }
 const wait = ms => new Promise(r => setTimeout(r, ms));
-const send = (what, data) => app.evaluate(({ BrowserWindow }, [w, d]) => BrowserWindow.getAllWindows()[0].webContents.send(w, d), [what, data]);
+const send = (what, data) => app.evaluate(({ BrowserWindow }, [w, d]) => BrowserWindow.getAllWindows().find(w => /:\d+\/$/.test(w.webContents.getURL())).webContents.send(w, d), [what, data]);
 const press = async (...l) => { for (const b of l) { await send('pad', { b, down: true }); await wait(30); await send('pad', { b, down: false }); await wait(130); } };
 const shot = async n => { await wait(500); await page.screenshot({ path: path.join(out, n + '.png') }); };
 const on = () => page.evaluate(() => document.querySelector('[data-f].on')?.innerText.split('\n').filter(Boolean).slice(0, 3).join(' | ') || '');
@@ -75,7 +76,7 @@ if (live) { console.log('playing for real:', plays, await where(), await page.ev
 else check('plays', plays);
 if (live) for (const id of ['aqz-KE-bpKQ', 'jNQXAC9IVRw']) { // two that surely may be embedded: what does YouTube's player itself say?
   console.log('embed', id, await app.evaluate(async ({ BrowserWindow }, id) => {
-    const w = BrowserWindow.getAllWindows()[0].webContents;
+    const w = BrowserWindow.getAllWindows().find(w => /:\d+\/$/.test(w.webContents.getURL())).webContents;
     await w.executeJavaScript(`document.querySelectorAll('iframe,webview').forEach(e => e.remove()); { const f = document.createElement('iframe'); f.src = 'https://www.youtube.com/embed/${id}?autoplay=1&mute=1'; f.allow = 'autoplay'; f.style = 'position:fixed;inset:0;width:100%;height:100%'; document.body.append(f); } 0`);
     await new Promise(r => setTimeout(r, 12000));
     const f = w.mainFrame.framesInSubtree.find(x => x.url.includes('/embed/'));
@@ -118,7 +119,7 @@ if (!live) {
       M.prototype.report = function () { globalThis.wii = this; return old.call(this); };
     });
     await page.locator('.chip', { hasText: 'Add' }).first().evaluate(e => e.act()); await wait(2500);
-    const hubState = () => app.evaluate(({ BrowserWindow }) => ({ front: BrowserWindow.getAllWindows()[0].isFocused(), quiet: globalThis.wii.quiet }));
+    const hubState = () => app.evaluate(({ BrowserWindow }) => ({ front: BrowserWindow.getAllWindows().find(w => /:\d+\/$/.test(w.webContents.getURL())).isFocused(), quiet: globalThis.wii.quiet }));
     console.log('before', await hubState());
     await page.locator('.game', { hasText: 'notepad' }).first().evaluate(e => e.act()); await wait(4000);
     const a = await hubState(); console.log('in the game', a); check('the hub only listens while a game runs', !a.front && a.quiet);

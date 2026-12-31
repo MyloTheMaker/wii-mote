@@ -29,6 +29,7 @@ function windows() {
   const top = f('GetTopWindow', 'int64', 'int64'), next = f('GetWindow', 'int64', 'int64', 'uint32'), visible = f('IsWindowVisible', 'int', 'int64');
   const owner = f('GetWindowThreadProcessId', 'uint32', 'int64', 'void *'), rect = f('GetWindowRect', 'int', 'int64', 'void *'), front = f('GetForegroundWindow', 'int64');
   const alive = f('IsWindow', 'int', 'int64'), called = f('GetClassNameW', 'int', 'int64', 'void *', 'int');
+  const thread = require('koffi').load('kernel32.dll').func('__stdcall', 'GetCurrentThreadId', 'uint32', []), attach = f('AttachThreadInput', 'int', 'uint32', 'uint32', 'int'), up = f('BringWindowToTop', 'int', 'int64'), show = f('ShowWindow', 'int', 'int64', 'int');
   const pid = h => { const b = Buffer.alloc(4); owner(h, b); return b.readUInt32LE(); };
   const box = h => { const b = Buffer.alloc(16); rect(h, b); return [0, 4, 8, 12].map(i => b.readInt32LE(i)); };
   const post = f('PostMessageW', 'int', 'int64', 'uint32', 'uint64', 'int64'), raise = f('SetForegroundWindow', 'int', 'int64');
@@ -36,8 +37,13 @@ function windows() {
     key: k => { const x = [0x25, 0x26, 0x27, 0x28, 0xA6, 0xAE, 0xAF].includes(k) ? 1 : 0; keybd(k, 0, x, 0); keybd(k, 0, x | 2, 0); },
     click: () => { mouse(2, 0, 0, 0, 0); mouse(4, 0, 0, 0, 0); }, wheel: n => mouse(0x800, 0, 0, n, 0), to: f('SetCursorPos', 'int', 'int', 'int'),
     front: () => pid(front()), owner: pid, raise, frontWindow: front, alive: h => alive(h) !== 0,
-    /** Windows only lets a program come forward right after a key press. */
-    allow: () => { keybd(0x12, 0, 0, 0); keybd(0x12, 0, 2, 0); },
+    /** Windows doesn't like programs that come forward by themselves. It allows it for one that shares its input with the one in front. */
+    bring(h) {
+      const at = front(), us = thread(), them = Number(at) ? owner(at, null) : 0, both = them && them !== us && attach(us, them, 1);
+      try { up(h); raise(h); } finally { if (both) attach(us, them, 0); }
+      if (Number(front()) !== Number(h)) { show(h, 6); show(h, 9); raise(h); }
+      return Number(front()) === Number(h);
+    },
     called: h => { const b = Buffer.alloc(256); const n = called(h, b, 127); return b.toString('utf16le', 0, n * 2); }, close: h => post(h, 0x10, 0, 0), box,
     of(id) { const l = []; let h = top(0); for (let i = 0; Number(h) && i < 2000; i++, h = next(h, 2)) if (visible(h) && pid(h) === id) { const [a, b, c, d] = box(h); if (c - a > 200 && d - b > 200) l.push(h); } return l; },
   };

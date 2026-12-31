@@ -144,12 +144,20 @@ async function prepare() {
   services.on('say', tell);
   services.on('aim', on => wii && wii.aim(on));
   services.on('failed', t => send('service', { failed: t }));
-  services.on('open', on => { if (win.isDestroyed()) return; quiet(); send('service', { on }); if (!on) { if (hint && !hint.isDestroyed()) hint.hide(); win.show(); win.focus(); } });
+  services.on('open', on => { if (win.isDestroyed()) return; quiet(); send('service', { on }); if (!on) { if (hint && !hint.isDestroyed()) hint.hide(); forward(); } });
 }
 // ---- games. While one runs, the Wii Remote is its own: we only listen, for HOME being held.
 let game = null; // { window } once we came back from it, { } while it's starting
 const quiet = () => wii && wii.hush(!services.active && !login && (!win.isFocused() || !!(game && game.window && w32 && w32.alive(game.window))));
-function forward() { if (win.isDestroyed()) return; if (w32) w32.allow(); if (win.isMinimized()) win.restore(); win.setAlwaysOnTop(true); win.show(); win.focus(); win.setAlwaysOnTop(false); }
+function forward() {
+  if (win.isDestroyed()) return;
+  const full = win.isFullScreen();
+  if (win.isMinimized()) win.restore();
+  win.show();
+  if (w32) w32.bring(win.getNativeWindowHandle().readBigInt64LE());
+  win.focus();
+  if (full && !win.isFullScreen()) win.setFullScreen(true);
+}
 function comeBack() {
   const h = w32 && w32.frontWindow();
   forward();

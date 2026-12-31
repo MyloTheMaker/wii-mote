@@ -5,7 +5,7 @@ import { mail, boxes } from './mail.js';
 import links from './links.js';
 import { card } from './youtube.js';
 import { tile } from './games.js';
-export const naming = done => typing({ title: 'What should Wii-mote call you?', start: S.settings.name, hint: 'Your name', max: 24, wide: ' ', wideName: 'Space', go: 'Done', capital: true, done(t) { S.settings.name = t; save(); back(); done?.(); } });
+export const naming = done => typing({ title: 'What should Wii-mote call you?', start: S.settings.name, hint: 'Your name', max: 24, wide: ' ', wideName: 'Space', go: 'Done', capital: true, done(t) { S.settings.name = t && t[0].toUpperCase() + t.slice(1); save(); back(); done?.(); } });
 /** What the tile on the home page says */
 export function line() {
   const o = S.settings, m = life.mail, l = [], n = messages().length;

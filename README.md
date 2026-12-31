@@ -41,6 +41,15 @@ Tiles in pages of twelve, the ones you use most first: apps, services, websites 
 
 **B on a tile** keeps it at the front, renames it, colours it or takes it off.
 
+## Today and linked apps
+
+**Today** has a greeting, the day, the weather, what you can carry on with, and whatever you link. Everything in *Link apps* is off until you switch it on.
+
+- **Apps:** Discord, WhatsApp, Telegram, Instagram, Reddit, Spotify, YouTube Music, Gmail, Google Calendar, Xbox Cloud Gaming and more get tiles. They open in a browser of Wii-mote's own that stays signed in. You sign in on their own pages. Music apps keep playing when you press HOME; holding HOME for five seconds ends them.
+- **Mail:** a sentence or two about unread mail since yesterday, for Gmail, Yahoo, iCloud, AOL, GMX, Fastmail and other IMAP servers. It needs an *app password*, which Windows keeps encrypted for your account. The inbox is opened read-only, the review is made on your PC by simple rules, and nothing is sent anywhere else. Outlook, Hotmail and Live don't allow this, so they only work as an app.
+- **Messages:** new notifications from Discord and other programs that run on this PC. You choose which, and whether the text shows. They aren't stored.
+- **Now playing:** what Spotify, a browser or another player has on, with pause, next and previous.
+
 ## Arcade
 
 Snake, Bricks, Targets, Doubles, Four in a row (alone or for two) and Mii pairs. Tilt works in Bricks and Targets.

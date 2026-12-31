@@ -12,6 +12,17 @@ const CORE = [
   [2, 1, '2'], [2, 2, '1'], [2, 4, 'b'], [2, 8, 'a'], [2, 16, 'minus'], [2, 128, 'home'],
 ];
 const buttons = r => CORE.filter(([at, mask]) => r[at] & mask).map(c => c[2]);
+/** What a Nunchuk or a Classic Controller adds, from its six bytes. null when this report skipped it. */
+function extra(kind, r, at) {
+  const e = r.slice(at, at + 6), l = [];
+  if (e.length < 6 || e.every(v => v === 0xFF) || e.every(v => v === 0)) return null;
+  const way = (x, y) => { if (Math.max(Math.abs(x), Math.abs(y)) > .5) l.push(Math.abs(x) > Math.abs(y) ? (x > 0 ? 'right' : 'left') : y > 0 ? 'up' : 'down'); };
+  if (kind === 'nunchuk') { way((e[0] - 128) / 95, (e[1] - 128) / 95); if (!(e[5] & 1)) l.push('a'); if (!(e[5] & 2)) l.push('b'); return l; }
+  way(((e[0] & 63) - 32) / 24, ((e[1] & 63) - 32) / 24);
+  const p = ~e[4], q = ~e[5];
+  for (const [v, m, b] of [[p, 128, 'right'], [p, 64, 'down'], [p, 32, 'minus'], [p, 16, 'minus'], [p, 8, 'home'], [p, 4, 'plus'], [p, 2, 'plus'], [q, 64, 'b'], [q, 32, '2'], [q, 16, 'a'], [q, 8, '1'], [q, 2, 'left'], [q, 1, 'up']]) if (v & m) l.push(b);
+  return l;
+}
 const deg = v => v * 180 / Math.PI;
 
 class Remote extends EventEmitter {
@@ -22,6 +33,7 @@ class Remote extends EventEmitter {
     this.alive = false; this.closed = false; this.battery = -1; this.rumble = false;
     this.heard = now(); this.idle = 0; this.askedAt = 0; this.modeAt = 0;
     this.aiming = false; this.quiet = false;
+    this.ext = ''; this.asking = 0; this.askAt = 0; this.more = []; // what's plugged in
     this.lean = 0; this.tiltX = 0; this.tiltY = 0; this.tilts = 0;
     // MotionPlus (built into newer remotes): off, looking, starting, on, none
     this.plus = 'off'; this.plusAt = -1e4; this.turnedAt = 0; this.fell = 0; this.wake = 0;
@@ -51,7 +63,7 @@ class Remote extends EventEmitter {
   }
   light() { this.send(0x11, 0x10 << (this.slot & 3)); }
   /** Buttons only while nobody aims: the motion sensor costs battery. */
-  kind() { return !this.aiming ? 0x30 : this.plus === 'on' ? 0x35 : 0x31; }
+  kind() { return this.plus === 'on' ? 0x35 : this.ext ? this.aiming ? 0x35 : 0x32 : this.aiming ? 0x31 : 0x30; }
   mode() { this.modeAt = this.now(); this.send(0x12, this.aiming ? 4 : 0, this.kind()); }
   buzz(ms) {
     this.rumble = true; this.light();
@@ -95,7 +107,14 @@ class Remote extends EventEmitter {
     }
     if (this.alive && now - this.askedAt > 60000) this.start(); // the battery, once a minute
     if (this.wake && now > this.wake) { this.wake = 0; this.send(0x15, 0); }
-    if (!this.aiming || !this.alive) return;
+    if (this.asking && now - this.askAt > 60) {
+      this.askAt = now;
+      if (this.asking === 1) this.send(0x16, 4, 0xA4, 0, 0xF0, 1, 0x55); // no scrambling, please
+      else if (this.asking === 2) this.send(0x16, 4, 0xA4, 0, 0xFB, 1, 0);
+      else if (this.asking % 8 === 3) this.send(0x17, 4, 0xA4, 0, 0xFA, 0, 6); // who are you?
+      if (++this.asking > 40) this.asking = 0;
+    }
+    if (!this.aiming || !this.alive || this.ext || this.asking) return;
     const since = now - this.plusAt;
     if (this.plus === 'off' && since > 400) { this.setPlus('looking'); this.send(0x17, 4, 0xA6, 0, 0xFE, 0, 1); }
     else if (this.plus === 'looking' && since > 700) this.setPlus('none');
@@ -113,7 +132,8 @@ class Remote extends EventEmitter {
     if (kind >= 0x30 && kind !== this.kind() && now - this.modeAt > 250) this.mode();
     if (kind === 0x3D) return; // no buttons in this one
     if (this.quiet && !this.alive) { this.alive = true; this.emit('status', { battery: -1, gyro: false }); }
-    this.press(buttons(r));
+    if (this.ext && this.plus !== 'on' && !this.quiet) { if (kind === 0x32 || kind === 0x35) this.more = extra(this.ext, r, kind === 0x32 ? 3 : 6) || this.more; } else this.more = [];
+    this.press([...buttons(r), ...this.more]);
     if (this.quiet) return;
     if (kind === 0x20) this.status(r);
     else if (kind === 0x21) this.memory(r);
@@ -138,6 +158,7 @@ class Remote extends EventEmitter {
     if (this.plus === 'starting' && plugged) { this.light(); this.mode(); this.send(0x17, 4, 0xA4, 0, 0xFA, 0, 6); }
     else {
       if (this.plus === 'on' && !plugged) this.setPlus('off');
+      if (!plugged) { this.ext = ''; this.asking = 0; this.more = []; } else if (this.plus !== 'on' && !this.ext && !this.asking) { this.asking = 1; this.askAt = this.now(); }
       this.light(); this.mode();
     }
     if (first) this.buzz(160);
@@ -156,6 +177,11 @@ class Remote extends EventEmitter {
       this.mode();
       this.send(0x17, 4, 0xA4, 0, 0x20, 0, 32);
       this.emit('status', { battery: this.battery, gyro: true });
+    } else if (this.asking && at === 0xFA) {
+      const id = r[10] << 8 | r[11];
+      if (bad || id === 0xFFFF) return;
+      this.asking = 0; this.ext = id === 0 ? 'nunchuk' : r[11] === 1 ? 'classic' : '';
+      this.mode(); this.emit('status', { battery: this.battery, gyro: this.gyro });
     } else if (this.plus === 'on' && r[3] === 0xF0 && (at === 0x20 || at === 0x30)) this.numbers(r, at === 0x20 ? 1 : 0);
   }
   /** Its factory calibration: first for fast turning, then for slow. */
@@ -204,4 +230,4 @@ class Remote extends EventEmitter {
     this.aimY += (d[0] * sin + d[2] * cos) * dt;
   }
 }
-module.exports = { Remote, buttons };
+module.exports = { Remote, buttons, extra };

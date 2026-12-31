@@ -1,0 +1,26 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#12191f"><title>Wii-mote</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;height:100%;background:#12191f;color:#eef3f6;font:700 18px system-ui,sans-serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+body{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;width:100%;gap:14px;padding:16px max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));max-width:520px;margin:auto}
+button{font:inherit;color:inherit;border:0;border-radius:18px;background:#24313b;min-height:58px;touch-action:none}button.on{background:#4cc2ff;color:#12191f}
+form{display:flex;gap:10px}input{flex:1;min-width:0;font:inherit;border:0;border-radius:18px;padding:0 16px;background:#24313b;color:inherit;user-select:text;-webkit-user-select:text}form button{padding:0 18px;min-height:52px}
+#pad{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:12px;min-height:0;max-height:440px;align-self:center;height:100%}#pad button{font-size:26px}#pad .a{background:#eef3f6;color:#12191f;border-radius:50%}#pad .a.on{background:#4cc2ff}
+#row{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}#off{position:fixed;inset:0;display:none;place-items:center;text-align:center;background:#12191f;padding:30px}
+</style>
+<form><input placeholder="Type here" autocomplete="off" autocapitalize="off" aria-label="Text to type"><button>Send</button></form>
+<div id="pad"><i></i><button data-b="up" aria-label="Up">▲</button><i></i><button data-b="left" aria-label="Left">◀</button><button data-b="a" class="a">A</button><button data-b="right" aria-label="Right">▶</button><i></i><button data-b="down" aria-label="Down">▼</button><i></i></div>
+<div id="row"><button data-b="b">Back</button><button data-b="home">HOME</button><button data-b="2">2</button><button data-b="minus" aria-label="Minus">−</button><button data-k="Backspace">Delete</button><button data-b="plus" aria-label="Plus">+</button></div>
+<div id="off">Wii-mote isn't answering.<br>Is it open, and is this phone on the same Wi-Fi?</div>
+<script>
+let line = Promise.resolve();
+// one after the other, so a letting-go never overtakes its press
+const send = m => line = line.then(() => fetch(location.pathname, { method: 'POST', body: JSON.stringify(m), signal: AbortSignal.timeout(4000) })).then(r => { if (!r.ok) throw 0; document.querySelector('#off').style.display = 'none'; }, () => { throw 0; }).catch(() => { document.querySelector('#off').style.display = 'grid'; });
+for (const e of document.querySelectorAll('[data-b]')) {
+  let t; const b = e.dataset.b, up = () => { if (!t) return; clearInterval(t); t = 0; e.classList.remove('on'); send({ b, down: false }); };
+  e.addEventListener('pointerdown', x => { x.preventDefault(); e.setPointerCapture(x.pointerId); e.classList.add('on'); if (navigator.vibrate) navigator.vibrate(12); send({ b, down: true }); clearInterval(t); t = setInterval(() => send({ b, down: true }), 600); });
+  for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) e.addEventListener(n, up);
+}
+document.querySelector('[data-k]').addEventListener('click', () => send({ key: 'Backspace' }));
+document.querySelector('form').addEventListener('submit', x => { x.preventDefault(); const i = document.querySelector('input'); if (i.value) send({ text: i.value }); else send({ key: 'Enter' }); i.value = ''; });
+document.querySelector('#off').addEventListener('click', () => send({}));
+</script></html>

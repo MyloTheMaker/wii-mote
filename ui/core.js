@@ -1,4 +1,5 @@
 import { next, Aim, Steps } from './geometry.mjs';
+import { watch } from './gamepads.js';
 
 export const $ = s => document.querySelector(s);
 /** h('div.card.big', { onclick }, 'text', child) */
@@ -19,16 +20,46 @@ export function h(what, ...rest) {
 export const pick = (what, act, ...rest) => { const e = h(what, { tabIndex: -1 }, ...rest); e.dataset.f = ''; e.act = act; return e; };
 
 // ---- what it remembers
-export const S = { settings: { fullscreen: true, dark: true, style: 'pointer', speed: 1, flip: false, autoplay: true, volume: 80, quickads: true, sponsors: true, rumble: true, sites: [], hidden: [], extra: [] }, later: [], history: [], follows: [], searches: [] };
+export const S = { settings: { fullscreen: true, dark: true, style: 'pointer', speed: 1, flip: false, autoplay: true, volume: 80, quickads: true, sponsors: true, rumble: true, sites: [], hidden: [], extra: [], order: [], layout: 'tiles', sort: 'used', accent: 0, back: 'glow', wall: '', size: 1, sounds: true, clock24: false, saver: 10, city: null, swapAB: false, phone: false }, used: {}, scores: {}, later: [], history: [], follows: [], searches: [] };
 let saving;
 export const save = () => { clearTimeout(saving); saving = setTimeout(() => hub.ask('save', S), 400); };
 export async function start() {
   const d = await hub.ask('load');
   Object.assign(S.settings, d.settings);
+  for (const k of ['used', 'scores']) if (d[k] && typeof d[k] === 'object') S[k] = d[k];
   for (const k of ['history', 'follows', 'searches', 'later']) if (Array.isArray(d[k])) S[k] = d[k];
-  look();
+  look(); weather();
 }
-export const look = () => document.documentElement.classList.toggle('night', S.settings.dark);
+const ACCENT = [['#0f9ade', '#4cc2ff'], ['#0b8f86', '#3fd6c8'], ['#2f8f3a', '#6fd97a'], ['#a87900', '#ffd23f'], ['#c75f00', '#ff9f45'], ['#cf2f3a', '#ff7a80'], ['#c43484', '#ff86c4'], ['#7a4bd0', '#b99aff']];
+export function look() {
+  const o = S.settings, e = document.documentElement;
+  e.classList.toggle('night', o.dark); e.dataset.back = o.back;
+  e.style.setProperty('--led', (ACCENT[o.accent] || ACCENT[0])[o.dark ? 1 : 0]); e.style.setProperty('--zoom', o.size);
+  e.style.setProperty('--wall', o.wall ? `url("/wallpaper?${encodeURIComponent(o.wall)}")` : 'none');
+  tick();
+}
+// ---- small sounds, made on the spot
+let audio;
+const TONES = { move: [[620, 0, .035]], choose: [[660, 0, .06], [880, .05, .08]], back: [[520, 0, .06], [390, .05, .08]], win: [[660, 0, .09], [880, .08, .09], [1100, .16, .16]], end: [[300, 0, .1], [220, .09, .16]] };
+export function blip(what) {
+  if (!S.settings.sounds) return;
+  try { audio ||= new AudioContext(); for (const [f, at, len] of TONES[what]) { const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + at; o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(what === 'move' ? .035 : .06, t + .006); g.gain.exponentialRampToValueAtTime(.0001, t + len); o.connect(g).connect(audio.destination); o.start(t); o.stop(t + len + .02); } } catch { /* then silent */ }
+}
+// ---- the weather, from open-meteo.com
+const SKY = c => c === 0 ? 'Clear' : c < 3 ? 'Partly cloudy' : c === 3 ? 'Cloudy' : c < 50 ? 'Fog' : c < 60 ? 'Drizzle' : c < 70 ? 'Rain' : c < 80 ? 'Snow' : c < 83 ? 'Showers' : c < 90 ? 'Snow showers' : 'Thunderstorm';
+export let sky = null;
+export async function weather() { sky = S.settings.city ? await hub.ask('weather', S.settings.city) : null; $('#sky').textContent = sky ? `${sky.now}° ${SKY(sky.code)}` : ''; }
+setInterval(weather, 20 * 60e3);
+// ---- a clock over everything when nobody's there
+let touched = Date.now(), asleep = false;
+/** Somebody did something. Gives back true when that only woke the screen. */
+export function stir() { touched = Date.now(); if (!asleep) return false; asleep = false; $('#saver').hidden = true; return true; }
+setInterval(() => {
+  const n = S.settings.saver; if (asleep) { drift(); return; }
+  if (!n || Date.now() - touched < n * 60e3 || !document.hasFocus() || now()?.awake?.()) return;
+  asleep = true; drift(); $('#saver').hidden = false;
+}, 5000);
+function drift() { const e = $('#saver > div'); e.style.translate = `${Math.random() * 40 - 20}vw ${Math.random() * 40 - 20}vh`; $('#saver b').textContent = $('#clock').textContent; $('#saver span').textContent = [new Date().toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' }), sky && `${sky.now}°, ${sky.low}° to ${sky.high}°`].filter(Boolean).join('  ·  '); }
 
 // ---- small signs
 let work = 0, fade;
@@ -50,7 +81,7 @@ function swap(old, s) {
   legend();
 }
 export function go(s) { const old = now(); stack.push(s); swap(old, s); }
-export function back() { if (stack.length < 2) return; const old = stack.pop(); swap(old, now()); old.el.remove(); }
+export function back() { if (stack.length < 2) return; blip('back'); const old = stack.pop(); swap(old, now()); old.el.remove(); }
 export function home() { while (stack.length > 2) { const s = stack.splice(-2, 1)[0]; s.el.remove(); } back(); }
 
 const NAMES = { a: 'A', b: 'B', plus: '+', minus: '−', home: 'HOME', 1: '1', 2: '2', dpad: '✚' };
@@ -78,10 +109,10 @@ export function move(dir) {
   if (!chosen || !l.includes(chosen)) { focus(l[0]); return true; }
   const others = l.filter(e => e !== chosen), i = next(chosen.getBoundingClientRect(), others.map(e => e.getBoundingClientRect()), dir);
   if (i < 0) return false;
-  focus(others[i]);
+  focus(others[i]); blip('move');
   return true;
 }
-export function choose() { if (chosen?.isConnected && area().contains(chosen)) { chosen.classList.add('hit'); const e = chosen; setTimeout(() => e.classList.remove('hit'), 140); chosen.act?.(); } }
+export function choose() { if (chosen?.isConnected && area().contains(chosen)) { blip('choose'); chosen.classList.add('hit'); const e = chosen; setTimeout(() => e.classList.remove('hit'), 140); chosen.act?.(); } }
 const scroller = () => area().closest('.scroll') || area().querySelector('.scroll') || area();
 function page(d) {
   const s = scroller();
@@ -98,7 +129,7 @@ const ARROWS = ['up', 'down', 'left', 'right'];
 let shortcuts = {};
 export const shortcut = l => Object.assign(shortcuts, l);
 export function press(b, again = false) {
-  if (!now()) return;
+  if (!now() || stir()) return;
   if (ARROWS.includes(b)) hidePointer();
   if (now().pad?.(b, again)) return;
   if (ARROWS.includes(b)) move(b);
@@ -115,6 +146,7 @@ let oneAt = 0;
 function let_go(b) { clearTimeout(held[b]); delete held[b]; }
 hub.on('pad', ({ b, down }) => {
   let_go(b);
+  if (!down) now()?.up?.(b);
   if (b === '1') { // a tap switches tilt, holding it puts the pointer back in the middle
     if (down) { oneAt = Date.now(); if (motion) held[b] = setTimeout(centre, 500); } else if (Date.now() - oneAt < 500) setMotion(!motion);
     return;
@@ -153,17 +185,26 @@ hub.on('update', u => {
 export const updateText = () => update.busy ? update.percent < 100 ? `Downloading ${update.percent}%` : 'Restarting, a moment…' : update.version ? `Update to ${update.version}` : '';
 hub.on('mainmenu', () => { asking = null; press('home'); });
 hub.on('service', s => { if (s.failed) toast(s.failed); else if (!s.on) { hub.ask('aim', motion); now()?.show?.(); } });
-const KEYS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'a', Escape: 'b', Backspace: 'b', Home: 'home', '+': 'plus', '=': 'plus', '-': 'minus', PageUp: 'plus', PageDown: 'minus', ' ': 'a', 1: '1', 2: '2' };
+const KEYS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'a', Escape: 'b', Backspace: 'b', Home: 'home', '+': 'plus', '=': 'plus', '-': 'minus', PageUp: 'plus', PageDown: 'minus', ' ': 'a', 1: '1', 2: '2',
+  // TV remotes, media keyboards and presenters
+  GoBack: 'b', BrowserBack: 'b', Select: 'a', Accept: 'a', BrowserHome: 'home', LaunchApplication1: 'home', ContextMenu: '2', BrowserSearch: '2', ChannelUp: 'plus', ChannelDown: 'minus', MediaRewind: 'left', MediaFastForward: 'right', MediaTrackPrevious: 'left', MediaTrackNext: 'right' };
 window.addEventListener('keydown', e => {
   if (e.ctrlKey || e.altKey || e.metaKey) return;
   if (now()?.type?.(e.key)) { e.preventDefault(); return; }
+  if (e.key === 'MediaPlayPause' || e.key === 'MediaPlay' || e.key === 'MediaPause') { e.preventDefault(); if (!e.repeat) now()?.playPause?.(); return; }
   const b = KEYS[e.key];
   if (!b) return;
   e.preventDefault();
   if (b === '1') { if (!e.repeat) setMotion(!motion); } else press(b, e.repeat);
 });
+window.addEventListener('keyup', e => { const b = KEYS[e.key]; if (b) now()?.up?.(b); });
+hub.on('typed', l => { for (const k of l) if (!now()?.type?.(k) && k === 'Enter') press('a'); });
+// Xbox, PlayStation, Switch and the like
+let controllers = [];
+export const gamepads = () => controllers;
+watch((b, down) => hub.ask('gamepad', { b, down }), l => { if (l.length > controllers.length) toast(`${l.at(-1).name} connected`); controllers = l; now()?.remotes?.(); }, () => S.settings.swapAB);
 let mouse;
-window.addEventListener('mousemove', () => { document.body.classList.add('mouse'); clearTimeout(mouse); mouse = setTimeout(() => document.body.classList.remove('mouse'), 2500); now()?.stir?.(); });
+window.addEventListener('mousemove', e => { document.body.classList.add('mouse'); clearTimeout(mouse); mouse = setTimeout(() => document.body.classList.remove('mouse'), 2500); stir(); now()?.aim?.(e.clientX, e.clientY); now()?.stir?.(); });
 window.addEventListener('click', e => { const f = e.target.closest?.('[data-f]'); if (f && area().contains(f)) { focus(f, 'pointer'); choose(); } });
 
 // ---- the sleep timer: stops the video after a while
@@ -198,7 +239,8 @@ hub.on('motion', m => {
   // After the arrows were used, a trembling hand shouldn't take the choice away again.
   if (!shown && Math.hypot(x - last[0], y - last[1]) < innerWidth * .04) return;
   if (!shown) { shown = true; p.hidden = false; }
-  if (Math.hypot(x - last[0], y - last[1]) > 2) { last = [x, y]; now()?.stir?.(); }
+  if (Math.hypot(x - last[0], y - last[1]) > 2) { last = [x, y]; stir(); now()?.stir?.(); }
+  if (now()?.aim) { stir(); p.hidden = true; now().aim(x, y); return; }
   p.style.transform = `translate(${x}px, ${y}px)`;
   const f = document.elementFromPoint(Math.min(x, innerWidth - 1), Math.min(y, innerHeight - 1))?.closest('[data-f]');
   if (f && f !== chosen && area().contains(f)) focus(f, 'pointer');
@@ -220,5 +262,5 @@ function status(s) {
 }
 hub.on('remotes', status);
 hub.ask('remotes').then(status);
-const tick = () => { $('#clock').textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); };
+function tick() { $('#clock').textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: !S.settings.clock24 }); }
 tick(); setInterval(tick, 5000);

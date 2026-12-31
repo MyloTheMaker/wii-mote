@@ -157,13 +157,15 @@ class Games {
     return { items, dolphin: { found: !!dolphin.exe, known: dolphin.known } };
   }
   /** The last few that were played */
-  recent() { return this.list().items.filter(g => g.played).slice(0, 4); }
+  recent() { return this.list().items.filter(g => g.played).slice(0, 24).map(g => ({ ...g, used: this.d.used?.[g.key] || { s: 1, at: g.played } })); }
+  /** Every time counts one, and a time two weeks ago half. */
+  count(key) { const t = Date.now(), u = (this.d.used ||= {})[key]; this.d.used[key] = { s: (u ? u.s * .5 ** ((t - u.at) / 12096e5) : 0) + 1, at: t }; this.d.played[key] = t; this.save(); }
   launch(key) {
     if (key === 'app:steam') { this.o.open('steam://open/bigpicture'); return ''; }
     const g = this.found.get(key);
     if (!g) return "It isn't there any more.";
     const e = g.run();
-    if (!e) { this.d.played[key] = Date.now(); this.save(); }
+    if (!e) this.count(key);
     return e;
   }
   /** Files somebody picked. Launchers and Dolphin aren't games: they bring theirs along. */

@@ -12,16 +12,19 @@ const { PcGames, LIST } = require('./pcgames');
 const { Miis } = require('./miis');
 const { Homebrew } = require('./homebrew');
 const { repair } = require('./shortcuts');
+const { Phone } = require('./phone');
 const { Updater } = require('./update');
 
 // Right after an update the old one may still be on its way out, so wait for it.
 let mine = app.requestSingleInstanceLock();
 for (let i = 0; !mine && i < 40 && (process.env.WM_OLD || process.argv.includes('--updated')); i++) { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 500); mine = app.requestSingleInstanceLock(); }
 if (!mine) app.exit();
+// Controllers have to be heard while a service covers the window, too.
+app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 for (const k of ['WM_OLD', 'WM_NEW']) delete process.env[k];
 const APP = 'dev.mylothemaker.wiimote', EXE = process.env.PORTABLE_EXECUTABLE_FILE || process.execPath;
 app.setAppUserModelId(APP);
-let win, wii, origin, services, probe, login, hint, games, homebrew, retro, miis, pc, w32, settings = {};
+let win, wii, origin, services, probe, login, hint, phone, games, homebrew, retro, miis, pc, w32, settings = {};
 
 // ---- what it remembers
 const file = () => path.join(app.getPath('userData'), 'wii-mote.json');
@@ -36,6 +39,10 @@ function serve() {
   const server = http.createServer((q, a) => {
     let name = '';
     try { name = decodeURIComponent(new URL(q.url, 'http://x').pathname); } catch { /* not found, below */ }
+    if (name === '/wallpaper' && q.headers.host === new URL(origin).host) {
+      const d = app.getPath('userData'), w = fs.readdirSync(d).find(x => /^wallpaper\./.test(x));
+      if (w) { a.writeHead(200, { 'Content-Type': PICTURES[path.extname(w)], 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'max-age=31536000' }); fs.createReadStream(path.join(d, w)).pipe(a); return; }
+    }
     const f = path.join(UI, name === '/' ? 'index.html' : name), type = TYPES[path.extname(f)];
     if (q.headers.host !== new URL(origin).host || !f.startsWith(UI + path.sep) || !type) { a.writeHead(404); a.end(); return; }
     fs.readFile(f, (e, b) => { a.writeHead(e ? 404 : 200, e ? {} : { 'Content-Type': type, 'Content-Security-Policy': CSP, 'Referrer-Policy': 'strict-origin-when-cross-origin', 'Cache-Control': 'no-store' }); a.end(b); });
@@ -159,6 +166,7 @@ function keyboard(k) {
   hint.showInactive();
 }
 async function prepare() {
+  settings = load().settings || {};
   if (process.platform === 'win32') try { w32 = windows(); } catch (e) { console.error(e.message); }
   const agent = `Wii-mote/${app.getVersion()} (Open Shop Channel client; https://github.com/MyloTheMaker/wii-mote)`;
   homebrew = new Homebrew({ fetch: (u, o) => net.fetch(u, { ...o, credentials: 'omit' }), agent, dir: path.join(app.getPath('userData'), 'homebrew') });
@@ -179,6 +187,11 @@ async function prepare() {
   probe = await import('../ui/probe.mjs');
   const { Aim, Steps } = await import('../ui/geometry.mjs');
   miis = new Miis({ fetch: (u, o) => net.fetch(u, { ...o, credentials: 'omit' }), dir: path.join(app.getPath('userData'), 'miis'), dolphin: () => games.wiis() });
+  phone = new Phone({ file: path.join(app.getPath('userData'), 'phone.txt') });
+  phone.on('pad', p => route(p, 'phone'));
+  phone.on('text', t => { if (services.active) services.text(t); else if (win.isFocused()) send('typed', [...t]); });
+  phone.on('key', k => { if (services.active) services.keyName(k); else if (win.isFocused()) send('typed', [k]); });
+  if (settings.phone) phone.start().catch(e => console.error(e.message));
   services = new Services({
     dir: path.join(app.getPath('userData'), 'browser'), Aim, Steps, settings: () => settings,
     screen: () => { const b = screen.getDisplayMatching(win.getBounds()).bounds; return process.platform === 'win32' ? screen.dipToScreenRect(null, b) : b; },
@@ -255,13 +268,31 @@ answer('pc-play', id => {
   const g = LIST.find(x => x.id === id), f = g && pc.file(g);
   if (!f) return "It isn't there any more.";
   if (game && game.window && w32.alive(game.window)) { send('game', { on: true }); return 'A game is still running.'; }
-  game = {}; if (g.kind === 'games') { games.d.played['pc:' + id] = Date.now(); games.save(); }
+  game = {}; if (g.kind === 'games') { games.count('pc:' + id); }
   shell.openPath(f).then(e => { if (e) { game = null; send('service', { failed: e }); } });
   setTimeout(() => tell('Hold HOME to come back, or 5 seconds to close it'), 1500);
   return '';
 });
 answer('start-menu', () => pc.start().map(a => ({ ...a, added: games.d.added.includes(a.file) })));
 answer('add-shortcut', f => pc.start().some(a => a.file === f) ? games.add([f]) : '');
+answer('gamepad', p => route({ b: String(p.b), down: !!p.down }, 'pad'));
+const phoned = async () => { const x = phone.state(); if (x.url) { const q = require('qrcode-generator')(0, 'M'); q.addData(x.url); q.make(); x.code = 'data:image/svg+xml;base64,' + Buffer.from(q.createSvgTag({ cellSize: 8, margin: 24 })).toString('base64'); } return x; };
+answer('phone', async what => { try { if (what === 'on') await phone.start(); if (what === 'off') phone.stop(); if (what === 'renew') { phone.renew(); } } catch (e) { return { on: false, problem: e.message }; } return phoned(); });
+// ---- a picture of one's own behind everything
+const PICTURES = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.gif': 'image/gif', '.bmp': 'image/bmp', '.avif': 'image/avif' };
+answer('wallpaper', async () => {
+  const r = await dialog.showOpenDialog(win, { title: 'A picture for the background', properties: ['openFile', 'dontAddToRecent'], filters: [{ name: 'Pictures', extensions: Object.keys(PICTURES).map(x => x.slice(1)) }] });
+  if (r.canceled) return '';
+  const x = path.extname(r.filePaths[0]).toLowerCase(), d = app.getPath('userData');
+  if (!PICTURES[x]) return '';
+  for (const f of fs.readdirSync(d)) if (/^wallpaper\./.test(f)) fs.rmSync(path.join(d, f));
+  fs.copyFileSync(r.filePaths[0], path.join(d, 'wallpaper' + x));
+  return 'wallpaper' + x + '?' + Date.now();
+});
+// ---- the weather
+const ask = async u => { const r = await net.fetch(u, { credentials: 'omit', signal: AbortSignal.timeout(12000) }); if (!r.ok) throw new Error(String(r.status)); return r.json(); };
+answer('city', async t => { try { const c = (await ask('https://geocoding-api.open-meteo.com/v1/search?count=1&language=en&name=' + encodeURIComponent(t))).results?.[0]; return c ? { name: c.name, land: c.admin1 || c.country || '', code: c.country_code, x: c.longitude, y: c.latitude } : null; } catch { return null; } });
+answer('weather', async c => { try { const d = await ask(`https://api.open-meteo.com/v1/forecast?latitude=${+c.y}&longitude=${+c.x}&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&forecast_days=1&timezone=auto${['US', 'LR', 'MM'].includes(c.code) ? '&temperature_unit=fahrenheit' : ''}`); return { now: Math.round(d.current.temperature_2m), code: d.current.weather_code, high: Math.round(d.daily.temperature_2m_max[0]), low: Math.round(d.daily.temperature_2m_min[0]) }; } catch { return null; } });
 answer('miis', () => miis.list());
 answer('mii-picture', async o => { try { return await miis.picture(o); } catch { return ''; } });
 answer('mii-save', m => miis.put(m));
@@ -340,19 +371,24 @@ answer('pair', () => pair({ seconds: 45 }));
 answer('forget', () => pair({ forget: true }));
 
 let holding, closing;
+/** Every button of every remote comes through here. from: 'wii', 'phone' or 'pad' (Xbox, PlayStation and so on) */
+function route(p, from) {
+  if (!win || win.isDestroyed()) return;
+  const front = win.isFocused();
+  if (p.b === 'start') { if (!front && !services.active) return; p = { ...p, b: 'home' }; }
+  // In somebody else's game a controller belongs to the game.
+  if (from === 'pad' && !front && !services.active && !login && !(game && p.b === 'home')) return;
+  if (p.b === 'home') { clearTimeout(closing); if (p.down) closing = setTimeout(closeAll, 5000); }
+  if (services.active) return services.pad(p);
+  if (login) { if (p.down && (p.b === 'b' || p.b === 'home')) login.close(); return; }
+  if (p.b === 'home') { clearTimeout(holding); if (p.down && !front) holding = setTimeout(comeBack, 1200); }
+  if (game && game.keys && !front) { if (from !== 'pad') type(p); return; } // emulators know controllers themselves
+  if (p.down && !front) return;
+  send('pad', p);
+}
 function remotes() {
   try { wii = new Manager(require('node-hid')); } catch (e) { console.error('No Wii Remotes:', e.message); return; }
-  wii.on('pad', p => {
-    if (p.b === 'home') { clearTimeout(closing); if (p.down) closing = setTimeout(closeAll, 5000); }
-    if (services.active) return services.pad(p);
-    if (login) { if (p.down && (p.b === 'b' || p.b === 'home')) login.close(); return; }
-    // Another program may be using the remote while we're in the background.
-    if (!win || win.isDestroyed()) return;
-    if (p.b === 'home') { clearTimeout(holding); if (p.down && !win.isFocused()) holding = setTimeout(comeBack, 1200); }
-    if (game && game.keys && !win.isFocused()) return type(p);
-    if (p.down && !win.isFocused()) return;
-    send('pad', p);
-  });
+  wii.on('pad', p => route(p, 'wii'));
   wii.on('motion', m => { if (services.active) return services.motion(m); if (win && !win.isDestroyed() && win.isFocused()) send('motion', m); });
   wii.on('state', s => { if (!s.remotes.length) letKeysGo(); });
   wii.on('state', s => send('remotes', s));
@@ -372,4 +408,4 @@ app.whenReady().then(async () => {
 });
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
 app.on('window-all-closed', () => app.quit());
-app.on('will-quit', () => { if (wii) wii.stop(); });
+app.on('will-quit', () => { if (phone) phone.stop(); if (wii) wii.stop(); });

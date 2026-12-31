@@ -235,6 +235,7 @@ export default function player(video) {
     scope: () => msg.classList.contains('on') ? msg : hud,
     legend: () => open ? [['a', 'Choose'], ['b', 'Close']] : [['a', 'Play / pause'], ['dpad', 'Skip, more'], ['plus', 'Louder'], ['minus', 'Quieter'], ['b', 'Back']],
     show() { if (gone) return; if (!run) load(v); else { el.classList.add('awake'); draw(); } },
+    awake: () => state === 'playing' || state === 'loading', playPause: () => toggle(),
     doze() { wanted = false; p?.pause(); cancel(); remember(); el.classList.add('awake'); },
     hide() { if (s.left) return; wanted = false; p?.pause(); cancel(); remember(); },
     pad(k, again) {

@@ -40,7 +40,8 @@
   },
   "dependencies": {
     "koffi": "^3.6.0",
-    "node-hid": "^3.5.0"
+    "node-hid": "^3.5.0",
+    "qrcode-generator": "^2.0.4"
   },
   "devDependencies": {
     "@fontsource/m-plus-rounded-1c": "^6.0.1",

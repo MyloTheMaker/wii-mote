@@ -6,7 +6,7 @@ const COLOR_NAMES = ['Red', 'Orange', 'Yellow', 'Light green', 'Green', 'Blue', 
 const PLAIN = { facial_hair_color: 8, beard_goatee: 0, body_weight: 64, eye_stretch: 3, eye_color: 8, eye_rotation: 4, eye_size: 4, eye_type: 2, eye_horizontal: 2, eye_vertical: 12, eyebrow_stretch: 3, eyebrow_color: 1, eyebrow_rotation: 6, eyebrow_size: 4, eyebrow_type: 6, eyebrow_horizontal: 2, eyebrow_vertical: 10, face_color: 0, face_makeup: 0, face_type: 0, face_wrinkles: 0, favorite_color: 6, gender: 0, glasses_color: 8, glasses_size: 4, glasses_type: 0, glasses_vertical: 10, hair_color: 1, hair_flip: 0, hair_type: 33, body_height: 64, mole_size: 4, mole_enable: 0, mole_horizontal: 2, mole_vertical: 20, mouth_stretch: 3, mouth_color: 19, mouth_size: 4, mouth_type: 23, mouth_vertical: 13, beard_size: 4, beard_mustache: 0, beard_vertical: 10, nose_size: 4, nose_type: 1, nose_vertical: 9 };
 
 /** A picture that shows the first letter until it's there. */
-function portrait(m, body, cls = '') {
+export function portrait(m, body, cls = '') {
   const e = h('div.mii' + cls, h('span', m.name[0] || '?'));
   e.style.setProperty('--fav', COLORS[m.data.favorite_color]);
   e.draw = async (pose, keep = true) => {
@@ -79,7 +79,7 @@ function editor(old, saved) {
   };
   return s;
 }
-function anyone() {
+export function anyone() {
   const r = (a, b) => a + Math.floor(Math.random() * (b - a + 1)), one = l => l[r(0, l.length - 1)], hair = one([8, 1, 2, 3, 4, 5, 6, 7]), g = r(0, 1);
   return { ...PLAIN, gender: g, favorite_color: r(0, 11), body_height: r(30, 100), body_weight: r(35, 95), face_type: r(0, 11), face_color: r(0, 5), hair_type: r(0, 71), hair_color: hair, hair_flip: r(0, 1), eyebrow_type: r(0, 22), eyebrow_color: hair, eyebrow_vertical: r(9, 11), eye_type: r(0, 47), eye_color: one(EYES), eye_vertical: r(11, 13), nose_type: r(0, 11), mouth_type: r(0, 23), mouth_color: r(19, 21), glasses_type: r(0, 4) ? 0 : r(1, 7), beard_mustache: g || r(0, 4) ? 0 : r(1, 3), beard_goatee: g || r(0, 4) ? 0 : r(1, 3), facial_hair_color: hair, face_makeup: r(0, 5) ? 0 : r(1, 9) };
 }

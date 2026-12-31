@@ -83,3 +83,12 @@ test('only listens while a game has it', () => {
   assert.deepEqual(log, ['home']); assert.equal(sent.length, 0); assert.equal(r.alive, true);
   r.hush(false); assert.equal(sent[0][0], 0x15);
 });
+test('a Nunchuk and a Classic Controller join in', () => {
+  const { extra } = require('../src/remote/protocol');
+  assert.deepEqual(extra('nunchuk', [128, 128, 0, 0, 0, 3], 0), []); assert.deepEqual(extra('nunchuk', [30, 128, 0, 0, 0, 2], 0), ['left', 'a']); assert.deepEqual(extra('nunchuk', [128, 230, 0, 0, 0, 1], 0), ['up', 'b']);
+  assert.deepEqual(extra('classic', [0xA0, 0x20, 0x10, 0, 0xFF, 0xEF], 0), ['a']); assert.equal(extra('nunchuk', Array(6).fill(255), 0), null);
+  let t = 0; const sent = [], log = [], r = new Remote({ write: b => sent.push([...b]) }, 0, () => t); r.on('down', b => log.push(b)); r.start();
+  r.take(Uint8Array.from([0x20, 0, 0, 2, 0, 0, 160, ...Array(15).fill(0)]));
+  for (let i = 0; i < 6 && !r.ext; i++) { t += 70; r.tick(); if (sent.at(-1)[0] === 0x17) r.take(Uint8Array.from([0x21, 0, 0, 0x50, 0, 0xFA, 0, 0, 0xA4, 0x20, 0, 0, ...Array(10).fill(0)])); }
+  assert.equal(r.ext, 'nunchuk'); assert.equal(r.kind(), 0x32); r.take(Uint8Array.from([0x32, 0, 0, 230, 128, 0, 0, 0, 3, 0, 0, 0])); assert.deepEqual(log, ['right']);
+});

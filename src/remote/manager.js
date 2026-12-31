@@ -57,7 +57,7 @@ class Manager extends EventEmitter {
   buzz(ms) { if (!this.quiet && this.aimer?.alive) this.aimer.buzz(Math.min(500, ms)); }
   apply() { for (const r of this.remotes.values()) r.aim(!this.quiet && this.aiming && r === this.aimer); }
   report() { if (this.aiming && this.aimer && this.aimer.alive) this.emit('motion', this.aimer.motion()); }
-  state() { return { remotes: [...this.remotes.values()].filter(r => r.alive).map(r => ({ slot: r.slot, battery: r.battery, gyro: r.gyro })), problem: this.problem, quiet: this.quiet }; }
+  state() { return { remotes: [...this.remotes.values()].filter(r => r.alive).map(r => ({ slot: r.slot, battery: r.battery, gyro: r.gyro, ext: r.ext })), problem: this.problem, quiet: this.quiet }; }
   tell() { this.emit('state', this.state()); }
 }
 module.exports = { Manager };

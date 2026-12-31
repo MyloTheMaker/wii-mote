@@ -1,6 +1,6 @@
 # Wii-mote
 
-A TV-style hub for Windows, driven by a Wii Remote: YouTube, free streaming services, your games, Minecraft instances and Dolphin library. No sensor bar needed.
+A TV-style hub for Windows, driven by a Wii Remote, a game controller or your phone: YouTube, free streaming services, your games, Minecraft instances and Dolphin library. No sensor bar needed.
 
 **[Download Wii-mote.exe](https://github.com/MyloTheMaker/wii-mote/releases/latest)**. The app isn't signed, so Windows may warn you: choose *More info*, then *Run anyway*.
 
@@ -27,6 +27,21 @@ Turn on Bluetooth, open **Wii Remote** in the hub, choose **Connect** and press 
 On a keyboard: arrows, Enter, Escape, + and −, 1, 2, Home. F11 switches full screen.
 
 **Tilt** moves a pointer. Remotes with MotionPlus (built in, or as an add-on) aim with their gyroscope; older ones aim by tilting. In Settings it can also move step by step instead. It's off by default.
+
+## Other remotes
+
+- **Nunchuk and Classic Controller:** plugged into the Wii Remote, their sticks and buttons work, too.
+- **Xbox, PlayStation, Switch and other controllers:** plug them in, or pair them in Windows. A chooses, B goes back, X searches, the shoulder buttons are + and −, Start goes to the main menu. In a game that was started here, hold Select and Start together to come back.
+- **Phone:** *Remotes > Phone* shows a code to scan. The phone gets buttons and can type. It has to be on the same Wi-Fi, and only a phone that has the code gets in. It's off until you turn it on.
+- **TV remotes with a USB stick** and media keyboards.
+
+## Home page
+
+Tiles in pages of twelve, the ones you use most first: apps, services, websites and the games you play. *Settings > Look and sound* switches to your own order or to the big YouTube tile, and has colours, backgrounds (a picture of yours, too), sizes, sounds, the weather (from [Open-Meteo](https://open-meteo.com)) and the clock that covers the screen when nobody's there.
+
+## Arcade
+
+Snake, Bricks, Targets, Doubles, Four in a row (alone or for two) and Mii pairs. Tilt works in Bricks and Targets.
 
 ## YouTube
 

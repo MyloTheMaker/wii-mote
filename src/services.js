@@ -96,6 +96,9 @@ class Services extends EventEmitter {
     for (const h of this.w.of(c.pid)) this.w.close(h);
     setTimeout(() => { if (this.child === c) execFile('taskkill', ['/PID', String(c.pid), '/T', '/F'], () => {}); }, 4000);
   }
+  /** Text from a phone */
+  text(s) { if (this.child && this.w.front() === this.child.pid) for (const c of s) this.w.type(c); }
+  keyName(k) { if (this.child && this.w.front() === this.child.pid) this.w.key(k === 'Enter' ? 0x0D : 8); }
   /** Typing: the arrows pick a letter, A types it, B deletes, 2 closes. */
   setBoard(on) { this.board = on ? { at: [1, 0], shift: false } : null; this.emit('keys', this.board); }
   typeWith(b) {

@@ -1,5 +1,6 @@
+import looks from './look.js';
 import { account, signIn, signOut } from './youtube.js';
-import { S, h, pick, save, look, toast, now, update, updateText, install } from '../core.js';
+import { S, h, pick, go, save, look, toast, now, update, updateText, install } from '../core.js';
 
 export default function settings(menu) {
   const o = S.settings;
@@ -27,10 +28,10 @@ export default function settings(menu) {
   who();
   const el = h('div.panel.scroll', h('h1', 'Settings'), h('div.rows',
     user,
+    pick('button.row', () => go(looks()), h('span', 'Look and sound'), h('em', 'Colours, background, home page, weather')),
     full,
-    row('Dark mode', () => o.dark ? 'On' : 'Off', () => { o.dark = !o.dark; look(); }),
     row('Play the next video by itself', () => o.autoplay ? 'On' : 'Off', flip('autoplay')),
-    pick('button.row', () => menu(), h('span', 'Main menu'), h('em', 'Tiles and websites')),
+    pick('button.row', () => menu(), h('span', 'Main menu'), h('em', 'Tiles, their order, websites')),
     row('YouTube ads', () => o.quickads ? 'Silent, skipped at once' : 'As they are', flip('quickads')),
     row("Creators' own sponsor parts", () => o.sponsors ? 'Skipped' : 'Played', flip('sponsors')),
     auto,

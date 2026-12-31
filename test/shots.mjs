@@ -41,19 +41,20 @@ const shot = async n => { await wait(500); await page.screenshot({ path: path.jo
 const on = () => page.evaluate(() => document.querySelector('[data-f].on')?.innerText.split('\n').filter(Boolean).slice(0, 3).join(' | ') || '');
 const check = (what, ok) => { console.log((ok ? 'ok   ' : 'BAD  ') + what); if (!ok) bad.push(what); };
 const until = async (f, ms = 20000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await f()) return true; await wait(250); } return false; };
+const act = async (what, text) => page.locator(what + ':visible', text ? { hasText: text } : {}).first().evaluate(e => e.act());
 const cards = () => page.locator('.grid:visible .card').count();
 
 await wait(1000);
 await shot('01-hub');
 check('starts on YouTube', await on() === 'YouTube');
 check('dark from the start', await page.evaluate(() => document.documentElement.classList.contains('night')));
-await press('down', 'a'); await wait(300); check('opens the remote page', await page.locator('.panel h1').innerText() === 'Wii Remote'); await shot('02-remote'); await press('b');
+await act('.chip', 'Remotes'); await wait(300); check('opens the remotes page', await page.locator('.panel h1').innerText() === 'Remotes'); await shot('02-remote'); await press('b');
 if (exe) { // really ask Windows about its Bluetooth
   const r = await page.evaluate(() => hub.ask('pair')); console.log('pairing says', JSON.stringify(r)); check('pairing runs without crashing', !r.error);
   const s = await page.evaluate(() => hub.ask('remotes')); console.log('controllers', JSON.stringify(s)); check('controllers can be read', !s.problem);
 }
 await send('remotes', { remotes: [{ slot: 0, battery: 82, gyro: false }], problem: '' });
-await press('up', 'a');
+await act('.tile.youtube');
 check('videos show up', await until(async () => await cards() > 7)); await wait(1500);
 await shot('03-youtube');
 if (live) console.log((await page.locator('.card').allInnerTexts()).slice(0, 5).map(t => t.replace(/\n+/g, ' | ')).join('\n'));
@@ -104,10 +105,10 @@ if (!live) {
   await wait(500); await press('right', 'right', 'right', 'right'); await wait(900);
   await press('b'); check('back to results', await page.locator('.scroll:visible h1').innerText() !== '');
   await press('right', 'right', 'right', 'a'); await wait(500); await shot('12-gone'); check('says when a video is gone', await page.locator('.note.over.on').isVisible()); await press('a');
-  await press('home'); await wait(700); await shot('13-hub-again'); check('hub offers to keep watching', await page.locator('.recent .card').count() > 0);
-  await press('down', 'right', 'a'); await shot('15-hub-light'); check('light mode', !await page.evaluate(() => document.documentElement.classList.contains('night'))); await press('a');
-  await press('right', 'a'); await press('a'); await wait(900); check('signs in from Settings', /Test Person/.test(await page.locator('.panel').innerText())); await shot('14-settings');
-  await press('b', 'up', 'left', 'left', 'left', 'a'); await wait(900); console.log('chips', (await page.locator('.scroll:visible .chips').innerText()).replace(/\n/g, ' ')); check('subscriptions show up', /Subscriptions/.test(await page.locator('.scroll:visible .chips').innerText())); await shot('17-signed-in');
+  await press('home'); await wait(700); await shot('13-hub-again'); check('hub offers to keep watching', await page.locator('.recent .card').count() > 0); check('the most used is first', await page.locator('.tiles .tile').first().innerText() === 'YouTube');
+  await act('.chip', 'Light mode'); await wait(200); await shot('15-hub-light'); check('light mode', !await page.evaluate(() => document.documentElement.classList.contains('night'))); await act('.chip', 'Dark mode');
+  await act('.chip', 'Settings'); await wait(200); await act('.row', 'YouTube account'); await wait(900); check('signs in from Settings', /Test Person/.test(await page.locator('.panel').innerText())); await shot('14-settings');
+  await press('b'); await wait(200); await act('.tile.youtube'); await wait(900); console.log('chips', (await page.locator('.scroll:visible .chips').innerText()).replace(/\n/g, ' ')); check('subscriptions show up', /Subscriptions/.test(await page.locator('.scroll:visible .chips').innerText())); await shot('17-signed-in');
   // an update
   await press('home'); await app.evaluate(({ ipcMain }) => { ipcMain.removeHandler('update'); ipcMain.handle('update', () => ({ version: '', busy: false, percent: 0, problem: '' })); });
   await page.locator('.chip', { hasText: 'Check for updates' }).evaluate(e => e.act()); await wait(400); check('checks for updates', /up to date/.test(await page.locator('#toast').innerText())); await shot('24-check'); await send('update', { version: '9.9.9', busy: false, percent: 0, problem: '' }); check('offers an update', await page.locator('.chip', { hasText: 'Update to 9.9.9' }).isVisible()); await shot('20-update');
@@ -116,7 +117,7 @@ if (!live) {
   await app.evaluate(({ ipcMain }) => { ipcMain.removeHandler('recent-games'); ipcMain.handle('recent-games', () => [{ key: 'k1', kind: 'Dolphin', name: 'A Wii game' }]); });
   await page.locator('.chip', { hasText: 'Settings' }).evaluate(e => e.act()); await page.locator('.row', { hasText: 'Main menu' }).evaluate(e => e.act()); await page.locator('.row', { hasText: 'Add a website' }).evaluate(e => e.act()); await wait(200);
   await page.keyboard.type('archive.org/details/movies'); await shot('25-website'); await press('plus'); await page.locator('.row:visible', { hasText: 'Kick' }).evaluate(e => e.act()); await shot('26-menu'); await press('home'); await wait(500);
-  const names = await page.locator('.tile').allInnerTexts(); console.log(names.join(', ')); check('own website and hidden tile', names.includes('Archive.org') && !names.includes('Kick')); check('play again', await page.locator('.recent .game').count() === 1); await shot('27-hub-own');
+  const names = await page.locator('.tile').allInnerTexts(); console.log(names.join(', ')); check('own website and hidden tile', names.includes('Archive.org') && !names.includes('Kick')); check('a played game has a tile', names.includes('A Wii game')); await shot('27-hub-own');
   await page.locator('.tile.youtube').evaluate(e => e.act()); await wait(1200); await page.locator('.scroll:visible .card').nth(6).evaluate(e => e.act()); await wait(900); await press('up');
   await page.locator('.hud .chip', { hasText: 'Save' }).evaluate(e => e.act()); await page.locator('.hud .chip', { hasText: 'Sleep timer' }).evaluate(e => e.act()); await wait(300); await shot('28-player');
   check('sleep timer', /Sleep in 15 min/.test(await page.locator('.hud .chips').innerText())); await press('b', 'b'); await wait(500); check('saved videos', /Saved/.test(await page.locator('.scroll:visible .chips').innerText())); await press('home'); await wait(300);
@@ -130,10 +131,20 @@ if (!live) {
   await press('home'); await wait(300); await page.locator('.tile.miis').evaluate(e => e.act()); await wait(900); await shot('32-miis'); await press('a'); await wait(500); await shot('33-mii'); await press('a'); await wait(400); check('the Mii is in the menus', /Mylo/.test(await page.locator('#me').innerText()));
   await page.locator('.row:visible', { hasText: 'Change' }).evaluate(e => e.act()); await wait(300); await press('plus', 'plus', 'right', 'right'); await shot('34-editor'); check('the editor changes a part', /36 of 132/.test(await page.locator('.parts').innerText())); await press('b', 'b', 'home'); await wait(400); await shot('35-hub-mii');
   // games
-  await press('home'); await wait(300); await page.locator('.tile.youtube').evaluate(e => e.dispatchEvent(new MouseEvent('mouseover'))); for (let i = 0; i < 4; i++) await press('up'); for (let i = 0; i < 5; i++) await press('left'); await press('right');
-  check('Games is beside YouTube', await on() === 'Games');
+  // more tiles than fit: pages
+  await press('home'); await wait(200); await act('.chip', 'Settings'); await act('.row', 'Main menu'); await wait(200); for (const n of ['Plex', 'PBS', 'TED', 'Odysee', 'NASA+']) await act('.row', n);
+  await press('home'); await wait(500); await page.locator('.tiles .tile').nth(3).evaluate(e => e.dispatchEvent(new MouseEvent('click', { bubbles: false }))); for (let i = 0; i < 5; i++) await press('right'); await wait(400);
+  check('the home page has a second page', await page.locator('.dots i').count() === 2 && await page.locator('.dots i.on').evaluate(e => [...e.parentElement.children].indexOf(e)) === 1); await shot('39-page-two'); await press('b'); await wait(300); check('B goes back to the first', await page.locator('.tiles .tile').count() === 12);
+  // the new things
+  await press('home'); await wait(300); await act('.chip', 'Settings'); await wait(150); await act('.row', 'Look and sound'); await wait(200); await press('right', 'right'); await shot('40-look'); check('another colour', await page.evaluate(() => document.documentElement.style.getPropertyValue('--led')) === '#6fd97a'); await press('left', 'left', 'home'); await wait(300);
+  await app.evaluate(({ ipcMain }) => { for (const [n, f] of [['phone', () => ({ on: true, url: 'http://192.168.1.20:47810/0123456789abcdef0123', code: 'data:image/svg+xml;base64,' + btoa('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><rect width="9" height="9" fill="#fff"/><path d="M1 1h3v3H1zM5 1h3v3H5zM1 5h3v3H1zM6 6h1v2H6z"/></svg>') })]]) { ipcMain.removeHandler(n); ipcMain.handle(n, f); } });
+  await act('.chip', 'Remotes'); await wait(200); await act('.row', 'Phone'); await wait(500); await shot('41-phone'); await press('home'); await wait(300);
+  await act('.tile.arcade'); await wait(300); await shot('42-arcade');
+  for (const [i, id] of ['snake', 'bricks', 'targets', 'merge', 'four', 'pairs'].entries()) { await act('.game-' + id); await wait(500); if (id === 'bricks') await press('a'); if (id === 'four') { await press('a'); await wait(1800); await press('right', 'a'); } if (id === 'merge') await press('left', 'down', 'right', 'down', 'left', 'down'); if (id === 'pairs') { await press('a', 'right', 'a'); } await wait(id === 'targets' ? 2500 : 900); await shot(`43-${i}-${id}`); check(id + ' runs', await page.locator('.cabinet:visible').count() === 1); await press('b'); await wait(200); }
+  await press('home'); await wait(300);
+  check('Games has a tile', await page.locator('.tile.games').count() === 1); await page.locator('.tile.games').evaluate(e => e.dispatchEvent(new MouseEvent('mousemove')));
   if (!exe) await app.evaluate(({ ipcMain }) => { ipcMain.removeHandler('games'); ipcMain.handle('games', () => ({ dolphin: { found: true }, items: [['Minecraft', 'Encore test'], ['Minecraft', 'Padventure dev'], ['Dolphin', 'A Wii game'], ['Dolphin', 'A GameCube game'], ['Steam', 'Some PC game'], ['Steam', 'Another one'], ['Added', 'My shortcut']].map(([kind, name], i) => ({ key: 'k' + i, kind, name, added: i === 5 })) })); });
-  await press('a'); await wait(1500); await shot('18-games');
+  await act('.tile.games'); await wait(1500); await shot('18-games');
   await app.evaluate(({ ipcMain }) => { ipcMain.removeHandler('homebrew'); ipcMain.handle('homebrew', () => ['A block game', 'Space thing', 'Chess'].map((name, i) => ({ slug: 's' + i, name, author: 'Someone', category: 'games', about: 'A small game', long: 'A small game.\n\nWith a longer text.', icon: '', size: 1.2e6, version: '1.' + i, here: i === 2 }))); });
   check('Steam is not among the games', !/Steam|Some PC game/.test(await page.locator('.scroll:visible').innerText()));
   await press('home'); await wait(300); await page.locator('.tile.freetv').evaluate(e => e.act()); await wait(200); check('free TV', await page.locator('.shelf .tile').count() > 20); await shot('30-free-tv'); await press('home'); await wait(300);

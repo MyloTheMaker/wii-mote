@@ -6,10 +6,11 @@ const { YouTube } = require('./youtube');
 const { Manager } = require('./remote/manager');
 const { Services, windows } = require('./services');
 const { Games, RUNS, DISC } = require('./games');
+const { Homebrew } = require('./homebrew');
 const { Updater } = require('./update');
 
 if (!app.requestSingleInstanceLock()) app.quit();
-let win, wii, origin, services, probe, login, hint, games, w32, settings = {};
+let win, wii, origin, services, probe, login, hint, games, homebrew, w32, settings = {};
 
 // ---- what it remembers
 const file = () => path.join(app.getPath('userData'), 'wii-mote.json');
@@ -71,10 +72,13 @@ const yt = new YouTube((u, o) => net.fetch(u, { ...o, credentials: 'omit' }), co
 answer('load', load);
 answer('save', d => { settings = d.settings || {}; save(d); });
 answer('yt', async ({ what, args }) => {
-  if (!['search', 'more', 'related', 'channel', 'suggest', 'mine', 'account'].includes(what)) throw new Error('unknown');
+  if (!['search', 'more', 'related', 'channel', 'suggest', 'mine', 'account', 'sponsors'].includes(what)) throw new Error('unknown');
   try { return await yt[what](args); } catch (e) { return { error: e.message }; }
 });
 answer('fullscreen', on => win.setFullScreen(!!on));
+// The single .exe unpacks itself somewhere else to run, so Windows has to be told about the .exe itself.
+const itself = () => ({ path: process.env.PORTABLE_EXECUTABLE_FILE || process.execPath });
+answer('autostart', on => { if (process.platform !== 'win32' || !app.isPackaged) return false; if (on !== undefined) app.setLoginItemSettings({ ...itself(), openAtLogin: !!on }); return app.getLoginItemSettings(itself()).openAtLogin; });
 answer('quit', () => app.quit());
 answer('aim', on => wii && wii.aim(!!on));
 answer('remotes', () => wii ? wii.state() : { remotes: [], problem: '' });
@@ -124,11 +128,25 @@ function tell(text) {
   hint.showInactive();
   clearTimeout(hintTimer); hintTimer = setTimeout(() => { if (!hint.isDestroyed()) hint.hide(); }, text.length > 50 ? 7000 : 2200);
 }
+/** The keyboard for typing in other programs. k: { at: [row, key], shift } or null */
+function keyboard(k) {
+  const a = screen.getDisplayMatching(win.getBounds()).bounds;
+  clearTimeout(hintTimer);
+  if (!k) { if (hint && !hint.isDestroyed()) hint.hide(); return; }
+  if (!hint || hint.isDestroyed()) tell('');
+  clearTimeout(hintTimer);
+  hint.setBounds({ x: a.x + Math.round(a.width / 2) - 430, y: a.y + a.height - 390, width: 860, height: 370 });
+  hint.loadURL(origin + '/overlay.html#keys:' + JSON.stringify(k)).catch(() => {});
+  hint.showInactive();
+}
 async function prepare() {
   if (process.platform === 'win32') try { w32 = windows(); } catch (e) { console.error(e.message); }
+  const agent = `Wii-mote/${app.getVersion()} (Open Shop Channel client; https://github.com/MyloTheMaker/wii-mote)`;
+  homebrew = new Homebrew({ fetch: (u, o) => net.fetch(u, { ...o, credentials: 'omit' }), agent, dir: path.join(app.getPath('userData'), 'homebrew') });
   games = new Games({
+    homebrew, home: app.getPath('home'),
     file: path.join(app.getPath('userData'), 'games.json'), documents: app.getPath('documents'),
-    open: x => { (x.startsWith('steam://') ? shell.openExternal(x) : shell.openPath(x).then(e => { if (e) send('service', { failed: e }); })); },
+    open: x => { (/^(steam|curseforge):\/\//.test(x) ? shell.openExternal(x).catch(e => send('service', { failed: e.message })) : shell.openPath(x).then(e => { if (e) send('service', { failed: e }); })); },
     started: c => {
       if (!c) { game = null; send('service', { failed: "It wouldn't start." }); return; }
       const at = Date.now();
@@ -142,7 +160,7 @@ async function prepare() {
     dir: path.join(app.getPath('userData'), 'browser'), Aim, Steps, settings: () => settings,
     screen: () => { const b = screen.getDisplayMatching(win.getBounds()).bounds; return process.platform === 'win32' ? screen.dipToScreenRect(null, b) : b; },
   });
-  services.on('say', tell);
+  services.on('say', tell); services.on('keys', keyboard);
   services.on('aim', on => wii && wii.aim(on));
   services.on('failed', t => send('service', { failed: t }));
   services.on('open', on => { if (win.isDestroyed()) return; quiet(); send('service', { on }); if (!on) { if (hint && !hint.isDestroyed()) hint.hide(); forward(); } });
@@ -185,6 +203,7 @@ answer('games', () => games.list());
 answer('play', key => {
   if (game && game.window && w32.alive(game.window)) { send('game', { on: true }); return 'A game is still running.'; }
   game = {};
+  if (!games.found.has(key)) games.list();
   const e = games.launch(key);
   if (e) game = null; else setTimeout(() => tell('Hold HOME to come back, or 5 seconds to close it'), 1500);
   return e;
@@ -194,6 +213,10 @@ answer('add', async () => {
   const r = await dialog.showOpenDialog(win, { title: 'Add games', buttonLabel: 'Add', properties: ['openFile', 'multiSelections', 'dontAddToRecent', 'noResolveAliases'], filters: [{ name: 'Games, shortcuts, launchers and discs', extensions: [...RUNS, ...DISC].map(x => x.slice(1)) }] });
   return r.canceled ? '' : games.add(r.filePaths);
 });
+answer('homebrew', async () => { try { return await homebrew.list(); } catch (e) { return { error: e.message }; } });
+answer('homebrew-get', async slug => { try { await homebrew.install(slug); return ''; } catch (e) { return e.message; } });
+answer('homebrew-remove', slug => homebrew.remove(slug));
+answer('get-dolphin', () => shell.openExternal('https://dolphin-emu.org/download/'));
 answer('resume', () => { if (game && game.window && w32.alive(game.window)) w32.raise(game.window); });
 answer('endgame', () => { if (game && game.window && w32.alive(game.window)) w32.close(game.window); });
 

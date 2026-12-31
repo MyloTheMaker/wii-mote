@@ -27,7 +27,7 @@ async function embedded(box, id, at, on) {
   return {
     get ok() { return ok; },
     async look() { return { t: c('getCurrentTime') || 0, d: c('getDuration') || 0, s: c('getPlayerState'), ...await hub.ask('player', 'look') }; },
-    play: () => c('playVideo'), pause: () => c('pauseVideo'), seek: t => c('seekTo', t, true), volume: v => { c('unMute'); c('setVolume', v); }, speed: v => c('setPlaybackRate', v),
+    play: () => c('playVideo'), pause: () => c('pauseVideo'), seek: t => c('seekTo', t, true), mute: () => c('mute'), volume: v => { c('unMute'); c('setVolume', v); }, speed: v => c('setPlaybackRate', v),
     captions: () => hub.ask('player', 'captions'), press: q => hub.ask('click', q), end: () => { try { p.destroy(); } catch { /* it never got that far */ } },
   };
 }
@@ -48,7 +48,7 @@ async function wholePage(box, id, at, on) {
       if (r.s !== was) { was = r.s; on.state(STATES[r.s] || ''); }
       return r;
     },
-    play: () => js('p.playVideo()'), pause: () => js('p.pauseVideo()'), seek: t => js(`p.seekTo(${+t}, true)`), volume: v => js(`p.unMute(); p.setVolume(${+v})`), speed: v => js(`p.setPlaybackRate(${+v})`),
+    play: () => js('p.playVideo()'), pause: () => js('p.pauseVideo()'), seek: t => js(`p.seekTo(${+t}, true)`), mute: () => js('p.mute()'), volume: v => js(`p.unMute(); p.setVolume(${+v})`), speed: v => js(`p.setPlaybackRate(${+v})`),
     captions: () => w.executeJavaScript(CAPTIONS),
     press({ x, y }) { for (const type of ['mouseMove', 'mouseDown', 'mouseUp']) w.sendInputEvent({ type, x: Math.round(x), y: Math.round(y), button: 'left', clickCount: 1 }); },
     end() { w.remove(); },
@@ -58,7 +58,7 @@ async function wholePage(box, id, at, on) {
 const SPEEDS = [1, 1.25, 1.5, 2, .75];
 export default function player(video) {
   let v = video, p = null, run = 0, state = '', t = 0, d = 0, ad = false, skip = null, open = false, gone = false, timer, poll, soon, jump = 0, jumpTimer, speed = 1, list = [], saved = 0,
-    wanted = true, fresh = 0, stuck = 0, nudges = 0, reloaded = false, looking = false;
+    wanted = true, fresh = 0, stuck = 0, nudges = 0, reloaded = false, looking = false, parts = [];
   const box = h('div.video'), title = h('h1'), who = h('p'), bar = h('i'), clock = h('span'), upnext = h('div.next'), note = h('div.big-note'), msg = h('div.note.over');
   const el = h('div.player', box, h('div.shield'), note, msg);
   const b = {
@@ -104,12 +104,15 @@ export default function player(video) {
     ad = !!r.ad; skip = r.skip || null;
     if (ad) {
       adNote.textContent = r.left > 0 ? `Ad, ${time(Math.ceil(r.left))} left` : 'Ad';
+      if (S.settings.quickads) { if (!was) p.mute(); if (skip && !skipping) skipAd(); }
       if (r.s === 2 && wanted) p.play(); // a paused ad would hold up everything
     } else {
       if (was) { fresh = Date.now(); stuck = nudges = 0; if (speed !== 1) p.speed(speed); p.volume(S.settings.volume); }
       t = r.t; if (r.d) d = r.d;
       if (r.s in STATES && (r.s !== 0 || d)) state = STATES[r.s];
       rescue(r);
+      const part = S.settings.sponsors && state === 'playing' && !jump && parts.find(x => !x.done && t >= x[0] - .2 && t < x[1] - 1);
+      if (part) { part.done = true; flash('Skipped a sponsor'); t = Math.min(part[1], d ? d - 1 : part[1]); p.seek(t); }
     }
     b.captions.classList.toggle('set', !!r.captions);
     if (state === 'playing' && !ad && Date.now() - saved > 5000) { saved = Date.now(); remember(); }
@@ -131,8 +134,11 @@ export default function player(video) {
     if (d && r.t < d - 3 && !v.live) { if (wanted && nudges < 3) { nudges++; p.play(); } return; }
     over = true; finished();
   };
+  let skipping = false;
   const skipAd = async () => {
-    for (let i = 0; i < 3 && skip && p; i++) { const at = skip; await shieldOff(() => p?.press(at)); await new Promise(r => setTimeout(r, 600)); await look(); }
+    if (skipping) return;
+    skipping = true;
+    try { for (let i = 0; i < 3 && skip && p; i++) { const at = skip; await shieldOff(() => p?.press(at)); await new Promise(r => setTimeout(r, 600)); await look(); } } finally { skipping = false; }
   };
   const toggle = () => {
     if (!p) return;
@@ -180,6 +186,8 @@ export default function player(video) {
       upnext.replaceChildren(...list.slice(0, 4).map(x => { const c = card(x); c.act = () => load(x); return c; }));
       draw();
     }).catch(() => {});
+    parts = [];
+    if (S.settings.sponsors) ask('sponsors', { id: v.id }).then(l => { if (mine === run && Array.isArray(l)) parts = l; }).catch(() => {});
     let whole = false;
     const on = {
       state(n) {

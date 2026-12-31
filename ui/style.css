@@ -85,6 +85,9 @@ kbd { font: 800 .9rem/1 Rounded, sans-serif; min-width: 1.8rem; height: 1.8rem; 
 .tip { padding: .75rem 1.2rem; border-radius: 1rem; font-size: 1.25rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tip.on { background: var(--card); }
 
+.brew .pic img { object-fit: contain; padding: 1.4rem; image-rendering: auto; }
+.long { white-space: pre-line; font-size: 1.1rem; }
+
 /* panels */
 .panel { display: grid; align-content: start; gap: 1.2rem; }
 .panel > * { max-width: 50rem; }

@@ -108,6 +108,12 @@ class YouTube {
     for (const i of r.items) { i.channel ||= title; i.channelId ||= id; i.face ||= face; }
     return { ...r, title, face };
   }
+  /** Where creators read out an ad of their own, from SponsorBlock (https://sponsor.ajay.app). It only hears the start of a hash, not which video. */
+  async sponsors({ id }) {
+    const r = await this.fetch(`https://sponsor.ajay.app/api/skipSegments/${createHash('sha256').update(id).digest('hex').slice(0, 4)}?categories=${encodeURIComponent('["sponsor"]')}`, { signal: AbortSignal.timeout(10000) });
+    if (!r.ok) return [];
+    return ((await r.json()).find(v => v.videoID === id)?.segments || []).filter(s => (s.actionType || 'skip') === 'skip' && s.segment?.[1] > s.segment[0]).map(s => s.segment);
+  }
   async suggest({ q }) {
     const r = await this.fetch('https://suggestqueries.google.com/complete/search?client=firefox&ds=yt&oe=utf-8&hl=' + this.lang + '&q=' + encodeURIComponent(q), { signal: AbortSignal.timeout(6000) });
     return (JSON.parse(await r.text())[1] || []).slice(0, 8);

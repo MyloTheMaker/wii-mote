@@ -115,6 +115,8 @@ if (!live) {
   check('Games is beside YouTube', await on() === 'Games');
   if (!exe) await app.evaluate(({ ipcMain }) => { ipcMain.removeHandler('games'); ipcMain.handle('games', () => ({ dolphin: { found: true }, items: [['Minecraft', 'Encore test'], ['Minecraft', 'Padventure dev'], ['Dolphin', 'A Wii game'], ['Dolphin', 'A GameCube game'], ['Steam', 'Some PC game'], ['Added', 'My shortcut']].map(([kind, name], i) => ({ key: 'k' + i, kind, name, added: i === 5 })) })); });
   await press('a'); await wait(1500); await shot('18-games');
+  await app.evaluate(({ ipcMain }) => { ipcMain.removeHandler('homebrew'); ipcMain.handle('homebrew', () => ['A block game', 'Space thing', 'Chess'].map((name, i) => ({ slug: 's' + i, name, author: 'Someone', category: 'games', about: 'A small game', long: 'A small game.\n\nWith a longer text.', icon: '', size: 1.2e6, version: '1.' + i, here: i === 2 }))); });
+  await page.locator('.chip', { hasText: 'Get homebrew' }).evaluate(e => e.act()); await wait(700); check('shows homebrew', await page.locator('.brew').count() === 3); await shot('21-homebrew'); await press('a'); await wait(300); await shot('22-one'); check('offers the download', /Download/.test(await page.locator('.panel:visible').innerText())); await press('b', 'b');
   if (exe) {
     await app.evaluate(({ dialog }) => {
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: ['C:\\Windows\\System32\\notepad.exe'] });

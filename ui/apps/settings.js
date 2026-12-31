@@ -11,6 +11,9 @@ export default function settings() {
   const version = h('p.quiet');
   hub.ask('version').then(v => { version.textContent = 'Wii-mote ' + v; });
   hub.on('window', w => { o.fullscreen = w.fullscreen; full.lastChild.textContent = full.said(); if (now()?.el === el) save(); });
+  const auto = pick('button.row', async () => { on = await hub.ask('autostart', !on); auto.lastChild.textContent = on ? 'On' : 'Off'; }, h('span', 'Start with Windows'), h('em'));
+  let on = false;
+  hub.ask('autostart').then(x => { on = x; auto.lastChild.textContent = on ? 'On' : 'Off'; });
   const news = h('em');
   const updates = pick('button.row', async () => {
     if (update.version) return install();
@@ -27,6 +30,9 @@ export default function settings() {
     full,
     row('Dark mode', () => o.dark ? 'On' : 'Off', () => { o.dark = !o.dark; look(); }),
     row('Play the next video by itself', () => o.autoplay ? 'On' : 'Off', flip('autoplay')),
+    row('YouTube ads', () => o.quickads ? 'Silent, skipped at once' : 'As they are', flip('quickads')),
+    row("Creators' own sponsor parts", () => o.sponsors ? 'Skipped' : 'Played', flip('sponsors')),
+    auto,
     row('Tilt moves', () => o.style === 'pointer' ? 'A pointer' : 'Step by step', () => { o.style = o.style === 'pointer' ? 'steps' : 'pointer'; }),
     row('Tilt speed', () => (SPEED.find(s => s[0] === o.speed) || SPEED[1])[1], () => { o.speed = SPEED[(SPEED.findIndex(s => s[0] === o.speed) + 1) % 3][0]; }),
     row('Tilt up and down', () => o.flip ? 'Reversed' : 'Normal', flip('flip')),

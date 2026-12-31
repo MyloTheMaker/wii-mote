@@ -21,6 +21,8 @@ function browser() {
 
 // Windows' numbers for keys
 const KEY = { up: 0x26, down: 0x28, left: 0x25, right: 0x27, a: 0x0D, 2: 0x20, plus: 0xAF, minus: 0xAE }, BACK = 0xA6, F11 = 0x7A;
+/** The keyboard that the remote types on. Long ones are what they're called. */
+const ROWS = ['1234567890', 'qwertyuiop', 'asdfghjkl@', 'zxcvbnm.-_'].map(r => [...r]).concat([['Shift', 'Space', 'Tab', 'Delete', 'Enter', 'Close']]);
 const ARROWS = ['up', 'down', 'left', 'right'], REPEATS = [...ARROWS, 'plus', 'minus'];
 
 function windows() {
@@ -33,7 +35,10 @@ function windows() {
   const pid = h => { const b = Buffer.alloc(4); owner(h, b); return b.readUInt32LE(); };
   const box = h => { const b = Buffer.alloc(16); rect(h, b); return [0, 4, 8, 12].map(i => b.readInt32LE(i)); };
   const post = f('PostMessageW', 'int', 'int64', 'uint32', 'uint64', 'int64'), raise = f('SetForegroundWindow', 'int', 'int64');
+  const scan = f('VkKeyScanW', 'int16', 'uint16');
   return {
+    /** Types a letter the way this keyboard's own layout makes it. */
+    type(c) { const v = scan(c.charCodeAt(0)); if (v === -1) return; const m = [[1, 0x10], [2, 0x11], [4, 0x12]].filter(([b]) => v >> 8 & b).map(x => x[1]); for (const k of m) keybd(k, 0, 0, 0); keybd(v & 255, 0, 0, 0); keybd(v & 255, 0, 2, 0); for (const k of m.reverse()) keybd(k, 0, 2, 0); },
     key: k => { const x = [0x25, 0x26, 0x27, 0x28, 0xA6, 0xAE, 0xAF].includes(k) ? 1 : 0; keybd(k, 0, x, 0); keybd(k, 0, x | 2, 0); },
     click: () => { mouse(2, 0, 0, 0, 0); mouse(4, 0, 0, 0, 0); }, wheel: n => mouse(0x800, 0, 0, n, 0), to: f('SetCursorPos', 'int', 'int', 'int'),
     front: () => pid(front()), owner: pid, raise, frontWindow: front, alive: h => alive(h) !== 0,
@@ -62,7 +67,7 @@ class Services extends EventEmitter {
     try { this.w ||= windows(); } catch (e) { return e.message; }
     const s = this.o.screen(), at = Date.now();
     const c = this.child = spawn(exe, ['--app=' + url, '--user-data-dir=' + this.o.dir, '--no-first-run', '--no-default-browser-check', '--disable-background-mode', '--start-fullscreen', '--enable-spatial-navigation', '--autoplay-policy=no-user-gesture-required', `--window-position=${s.x},${s.y}`, ...(dark ? ['--force-dark-mode'] : [])], { stdio: 'ignore' });
-    this.aim = new this.o.Aim(); this.steps = new this.o.Steps(); this.tilt = false; this.seen = false;
+    this.aim = new this.o.Aim(); this.steps = new this.o.Steps(); this.tilt = false; this.seen = false; this.board = null;
     const over = () => { if (this.child !== c) return; this.child = null; clearInterval(this.watch); this.letGo(); this.emit('open', false); if (!this.seen) this.emit('failed', "The browser window didn't open. Try again."); };
     c.on('error', over); c.on('exit', over);
     let tried = false;
@@ -73,7 +78,7 @@ class Services extends EventEmitter {
       if (l.length && !tried && Date.now() - this.seenAt > 2500) { tried = true; if (!this.full(l[0]) && this.w.front() === c.pid) this.w.key(F11); }
     }, 500);
     this.emit('open', true);
-    this.emit('say', 'HOME: back to the hub    A: choose    B: back    2: play or pause    1: tilt');
+    this.emit('say', 'HOME: back to the hub    A: choose    B: back    2: play or pause    Hold 2: type    1: tilt');
     return '';
   }
   full(h) { const [a, b, c, d] = this.w.box(h), s = this.o.screen(); return c - a >= s.width - 2 && d - b >= s.height - 2; }
@@ -85,6 +90,24 @@ class Services extends EventEmitter {
     for (const h of this.w.of(c.pid)) this.w.close(h);
     setTimeout(() => { if (this.child === c) execFile('taskkill', ['/PID', String(c.pid), '/T', '/F'], () => {}); }, 4000);
   }
+  /** Typing: the arrows pick a letter, A types it, B deletes, 2 closes. */
+  setBoard(on) { this.board = on ? { at: [1, 0], shift: false } : null; this.emit('keys', this.board); }
+  typeWith(b) {
+    const k = this.board; let [r, c] = k.at;
+    if (b === '2') return this.setBoard(false);
+    if (b === 'b') return this.w.key(8);
+    const go = to => { c = Math.round((c + .5) / ROWS[r].length * ROWS[to].length - .5); r = to; c = Math.max(0, Math.min(ROWS[r].length - 1, c)); };
+    if (b === 'left') c = (c + ROWS[r].length - 1) % ROWS[r].length; else if (b === 'right') c = (c + 1) % ROWS[r].length;
+    else if (b === 'up') go((r + ROWS.length - 1) % ROWS.length); else if (b === 'down') go((r + 1) % ROWS.length);
+    else if (b === 'a') {
+      const x = ROWS[r][c];
+      if (x === 'Close') return this.setBoard(false);
+      if (x === 'Shift') k.shift = !k.shift;
+      else if (x.length > 1) this.w.key({ Space: 0x20, Tab: 9, Delete: 8, Enter: 0x0D }[x]);
+      else { this.w.type(k.shift ? { 1: '!', 2: '"', 3: '#', 4: '$', 5: '%', 6: '&', 7: '/', 8: '(', 9: ')', 0: '=', '@': '?', '.': ':', '-': '+', _: '*' }[x] || x.toUpperCase() : x); k.shift = false; }
+    } else return;
+    k.at = [r, c]; this.emit('keys', k);
+  }
   letGo() { for (const t of Object.values(this.held)) clearTimeout(t); this.held = {}; }
   setTilt(on) { this.tilt = on; this.pointing = false; this.aim.reset(); this.steps.reset(); this.emit('aim', on); this.emit('say', on ? 'Tilt on. Hold 1 to centre the pointer' : 'Tilt off'); }
 
@@ -95,6 +118,10 @@ class Services extends EventEmitter {
       else if (Date.now() - this.oneAt < 500) this.setTilt(!this.tilt);
       return;
     }
+    if (b === '2' && !this.board) { // a tap is the space bar, holding it brings up the keyboard
+      if (down) { this.twoAt = Date.now(); this.held[b] = setTimeout(() => this.setBoard(true), 500); } else if (Date.now() - this.twoAt < 500) this.press(b);
+      return;
+    }
     if (!down) return;
     if (b === 'home') return this.stop();
     this.press(b);
@@ -103,6 +130,7 @@ class Services extends EventEmitter {
   /** Keys only ever go to the service's own window. */
   press(b) {
     if (!this.child || this.w.front() !== this.child.pid) return;
+    if (this.board) return this.typeWith(b);
     if (ARROWS.includes(b)) this.pointing = false;
     if (b === 'a' && this.pointing) this.w.click(); else this.w.key(b === 'b' ? BACK : KEY[b]);
   }
@@ -119,4 +147,4 @@ class Services extends EventEmitter {
     if (edge && Date.now() - (this.wheelAt || 0) > 60) { this.wheelAt = Date.now(); this.w.wheel(edge * 60); }
   }
 }
-module.exports = { windows, Services, SERVICES, address, browser };
+module.exports = { ROWS, windows, Services, SERVICES, address, browser };

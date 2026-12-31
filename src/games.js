@@ -27,7 +27,7 @@ function registry(key, value) {
 }
 
 class Games {
-  /** o: { file: where the list is kept, env, documents, open(file or address), started(child) } */
+  /** o: { homebrew, home: the user's folder, file: where the list is kept, env, documents, open(file or address), started(child) } */
   constructor(o) { this.o = { env: process.env, ...o }; this.found = new Map(); try { this.d = JSON.parse(fs.readFileSync(o.file, 'utf8')); } catch { this.d = {}; } this.d.added ||= []; this.d.played ||= {}; this.d.apps ||= {}; }
   save() { fs.writeFileSync(this.o.file, JSON.stringify(this.d)); }
   /** A program: the one somebody pointed at, or in the usual places. */
@@ -49,12 +49,17 @@ class Games {
     for (let i = 0; i < n; i++) { const d = ini(text, 'ISOPath' + i); if (d) look(d, deep ? 5 : 0); }
     return { exe, files, known: !!text };
   }
-  disc(file) { return { key: 'disc:' + file, kind: 'Dolphin', name: name(file), pic: cover(discId(file)), run: () => {
+  disc(file) { return { key: 'disc:' + file, kind: 'Dolphin', name: name(file), pic: cover(discId(file)), run: () => this.emulate(file) }; }
+  brew(a) { return { key: 'homebrew:' + a.slug, kind: 'Homebrew', name: a.name, pic: a.icon, run: () => this.emulate(a.file, a) }; }
+  emulate(file, brew) {
     const { exe } = this.dolphin();
     if (!exe) return 'Where is Dolphin? Choose “Add”, then pick Dolphin.exe.';
     // -b: close Dolphin together with the game. The rest is only for this start, Dolphin's own settings stay.
-    return this.spawn(exe, ['-b', '-C', 'Dolphin.Display.Fullscreen=True', '-C', 'Dolphin.Interface.ConfirmStop=False', '-e', file]);
-  } }; }
+    return this.spawn(exe, ['-b', '-C', 'Dolphin.Display.Fullscreen=True', '-C', 'Dolphin.Interface.ConfirmStop=False',
+      // homebrew keeps its files on an SD card: one of its own, never the one Dolphin has
+      ...(brew ? ['-C', 'Dolphin.Core.WiiSDCard=True', '-C', 'Dolphin.Core.WiiSDCardAllowWrites=True', '-C', 'Dolphin.Core.WiiSDCardEnableFolderSync=True', '-C', 'Dolphin.General.WiiSDCardPath=' + brew.card, '-C', 'Dolphin.General.WiiSDCardSyncFolder=' + brew.sd + path.sep] : []),
+      '-e', file]);
+  }
 
   // ---- Minecraft: launchers that can start one instance when asked from outside
   minecraft() {
@@ -68,10 +73,26 @@ class Games {
     mmc('multimc', this.app('multimc', 'MultiMC/MultiMC.exe'), '', 'multimc.cfg');
     const at = this.app('atlauncher', 'ATLauncher/ATLauncher.exe');
     if (at) for (const f of dir(path.join(path.dirname(at), 'instances'))) { let j; try { j = JSON.parse(read(path.join(path.dirname(at), 'instances', f.name, 'instance.json'))); } catch { continue; } l.push({ key: 'atlauncher:' + f.name, kind: 'Minecraft', name: j.launcher?.name || f.name, run: () => this.spawn(at, ['--launch', f.name]) }); }
+    l.push(...this.curseforge());
     // The others can only be opened
     for (const [key, title, ...usual] of [['curseforge', 'CurseForge', 'CurseForge Windows/CurseForge.exe', 'CurseForge/CurseForge.exe'], ['modrinth', 'Modrinth App', 'Modrinth App/Modrinth App.exe'], ['mojang', 'Minecraft Launcher', 'Minecraft Launcher/MinecraftLauncher.exe']]) {
       const exe = this.app(key, ...usual);
       if (exe) l.push({ key: 'app:' + key, kind: 'Minecraft', name: title, run: () => this.spawn(exe, []) });
+    }
+    return l;
+  }
+
+  /** Its instances start with the link that its own "Create Desktop Shortcut" makes. */
+  curseforge() {
+    let root = '';
+    try { let s = JSON.parse(read(path.join(this.o.env.APPDATA || '', 'CurseForge', 'storage.json')))['minecraft-settings']; if (typeof s === 'string') s = JSON.parse(s); root = s.minecraftRoot || ''; } catch { /* never changed */ }
+    const at = [root, this.o.home && path.join(this.o.home, 'curseforge', 'minecraft'), this.o.documents && path.join(this.o.documents, 'curseforge', 'minecraft')].filter(Boolean).map(r => path.join(r, 'Instances')).find(there), l = [];
+    if (at) for (const f of dir(at)) {
+      let j; try { j = JSON.parse(read(path.join(at, f.name, 'minecraftinstance.json'))); } catch { continue; }
+      if (!/^[0-9a-f-]{4,64}$/i.test(j.guid || '') || (j.gameTypeID && j.gameTypeID !== 432)) continue;
+      let pic = j.installedModpack?.thumbnailUrl || '';
+      try { if (j.profileImagePath && fs.statSync(j.profileImagePath).size < 2e6) pic = 'data:image/png;base64,' + fs.readFileSync(j.profileImagePath, 'base64'); } catch { /* then without */ }
+      l.push({ key: 'curseforge:' + j.guid, kind: 'Minecraft', name: (j.name || f.name).replace(/\s+/g, ' ').trim(), pic: /^(https:|data:)/.test(pic) ? pic : '', run: () => { this.o.open(`curseforge://launch-game?instanceId=${j.guid}&gameId=432`); return ''; } });
     }
     return l;
   }
@@ -105,7 +126,7 @@ class Games {
   }
 
   list() {
-    const dolphin = this.dolphin(), all = [...this.d.added.map(f => ({ ...this.file(f), added: true })), ...this.minecraft(), ...dolphin.files.map(f => this.disc(f)), ...this.steam()];
+    const dolphin = this.dolphin(), all = [...this.d.added.map(f => ({ ...this.file(f), added: true })), ...this.minecraft(), ...(this.o.homebrew ? this.o.homebrew.installed().map(a => this.brew(a)) : []), ...dolphin.files.map(f => this.disc(f)), ...this.steam()];
     this.found = new Map();
     for (const g of all) if (!this.found.has(g.key)) this.found.set(g.key, g);
     const items = [...this.found.values()].map(({ run, ...g }) => ({ ...g, played: this.d.played[g.key] || 0 }));

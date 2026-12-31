@@ -19,7 +19,7 @@ export function h(what, ...rest) {
 export const pick = (what, act, ...rest) => { const e = h(what, { tabIndex: -1 }, ...rest); e.dataset.f = ''; e.act = act; return e; };
 
 // ---- what it remembers
-export const S = { settings: { fullscreen: true, dark: true, style: 'pointer', speed: 1, flip: false, autoplay: true, volume: 80 }, history: [], follows: [], searches: [] };
+export const S = { settings: { fullscreen: true, dark: true, style: 'pointer', speed: 1, flip: false, autoplay: true, volume: 80, quickads: true, sponsors: true }, history: [], follows: [], searches: [] };
 let saving;
 export const save = () => { clearTimeout(saving); saving = setTimeout(() => hub.ask('save', S), 400); };
 export async function start() {
@@ -199,12 +199,15 @@ hub.on('motion', m => {
   if (edge && !now().bare) scroller().scrollBy(0, edge * .3);
 });
 
+let weak = false;
 function status(s) {
   const lost = remotes.remotes.length && !s.remotes.length;
   remotes = s;
   const r = s.remotes[0];
   document.querySelectorAll('#leds i').forEach((e, i) => e.classList.toggle('lit', s.remotes.some(x => x.slot === i)));
   $('#who').textContent = r && r.battery >= 0 ? `${r.battery}%` : '';
+  if (r && r.battery >= 0 && r.battery <= 12 && !weak) { weak = true; toast(`The Wii Remote's batteries are nearly empty (${r.battery}%)`); }
+  if (r && r.battery > 30) weak = false;
   if (lost) { if (motion) { motion = false; hub.ask('aim', false); hidePointer(); legend(); } toast('Wii Remote disconnected. Press any button on it to come back'); }
   now()?.remotes?.();
 }

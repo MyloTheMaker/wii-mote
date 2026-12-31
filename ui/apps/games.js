@@ -1,3 +1,4 @@
+import homebrew from './homebrew.js';
 import { h, pick, go, now, focus, busy, toast, current } from '../core.js';
 
 function tile(g) {
@@ -8,7 +9,7 @@ function tile(g) {
 }
 function games() {
   const chips = h('div.chips'), grid = h('div.grid'), HINT = 'Nothing here yet. Choose “Add” and pick a game, a shortcut, Dolphin.exe or your Minecraft launcher. You need the mouse for that once.';
-  let kind = 'All', items = [], sure = null, told = {};
+  let kind = 'All', items = [], sure = null, told = {}, stale = false;
   const fill = () => {
     const l = items.filter(g => kind === 'All' || g.kind === kind);
     const lost = kind === 'Dolphin' && !told.found ? h('div.note', h('p', "Your games are here, but Dolphin itself isn't in a usual place. Choose “Add” and pick Dolphin.exe.")) : '';
@@ -18,9 +19,9 @@ function games() {
   const load = async () => {
     const r = await busy(hub.ask('games'));
     items = r.items; told = r.dolphin;
-    const kinds = ['All', ...['Minecraft', 'Dolphin', 'Steam', 'Added'].filter(k => items.some(g => g.kind === k))];
+    const kinds = ['All', ...['Minecraft', 'Dolphin', 'Homebrew', 'Steam', 'Added'].filter(k => items.some(g => g.kind === k))];
     if (!kinds.includes(kind)) kind = 'All';
-    chips.replaceChildren(pick('button.chip', async () => { const t = await hub.ask('add'); if (t) { toast(t); await load(); } }, 'Add'), ...kinds.map(k => pick('button.chip', () => { kind = k; fill(); }, k)));
+    chips.replaceChildren(pick('button.chip', async () => { const t = await hub.ask('add'); if (t) { toast(t); await load(); } }, 'Add'), pick('button.chip', () => go(homebrew(() => { stale = true; })), 'Get homebrew'), told.found ? '' : pick('button.chip', () => { toast("Opening Dolphin's download page in your browser"); hub.ask('get-dolphin'); }, 'Get Dolphin'), ...kinds.map(k => pick('button.chip', () => { kind = k; fill(); }, k)));
     fill();
     if (now() === s) focus(grid.querySelector('[data-f]') || chips.firstChild, true);
   };
@@ -36,7 +37,7 @@ function games() {
       else { sure = null; hub.ask('remove', g.key).then(load); }
       return true;
     },
-    show() { if (!s.done) { s.done = true; load(); } },
+    show() { if (!s.done || stale) { s.done = true; stale = false; load(); } },
   };
   return s;
 }

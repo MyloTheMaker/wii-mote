@@ -32,19 +32,20 @@ On a keyboard: arrows, Enter, Escape, + and −, 1, 2, Home. F11 switches full s
 
 Signing in is optional (*YouTube > Sign in*). It happens on Google's own page, and brings your own start page, subscriptions, history and, with Premium, no ads. Without it, "For you" comes from what you watched here, and channels you follow are kept on this computer.
 
-Videos play in YouTube's own player, so its ads stay. Search and feeds use the address youtube.com itself uses, which isn't an official interface, so they can break when YouTube changes it.
+Videos play in YouTube's own player, so its ads stay. They play silently and are skipped as soon as YouTube allows it. Parts that creators read out for a sponsor are skipped, using [SponsorBlock](https://sponsor.ajay.app) data (CC BY-NC-SA 4.0). Both can be turned off in Settings. Search and feeds use the address youtube.com itself uses, which isn't an official interface, so they can break when YouTube changes it.
 
 ## Other services
 
-Tubi, Pluto TV, Twitch, Kick, Plex, the Roku Channel and Dailymotion open full screen in Microsoft Edge (or Chrome), with a profile of their own. There the D-pad works as arrow keys, A chooses, B goes back, 2 is the space bar, + and − change the volume, and tilt moves the mouse. HOME closes the service. Typing needs a keyboard.
+Tubi, Pluto TV, Twitch, Kick, Plex, the Roku Channel and Dailymotion open full screen in Microsoft Edge (or Chrome), with a profile of their own. There the D-pad works as arrow keys, A chooses, B goes back, 2 is the space bar, + and − change the volume, and tilt moves the mouse. HOME closes the service. **Hold 2** for a keyboard: the D-pad picks a letter, A types it, B deletes, 2 closes it.
 
 ## Games
 
 **Games** lists what it finds by itself:
 
 - **Dolphin:** everything in the game folders set in Dolphin. Covers come from GameTDB, by the disc's ID.
-- **Minecraft:** instances from Prism Launcher, MultiMC and ATLauncher start directly. CurseForge, the Modrinth App and the official launcher can only be opened.
+- **Minecraft:** instances from CurseForge, Prism Launcher, MultiMC and ATLauncher start directly. For CurseForge, choose *Use CurseForge launcher* in its Minecraft settings, or the Minecraft launcher opens in between and wants its Play button pressed. The Modrinth App and the official launcher can only be opened.
 - **Steam:** installed games.
+- **Homebrew:** *Get homebrew* downloads free games and programs that people made for the Wii, and Dolphin runs them. Each has an SD card of its own. Wii-mote is an Open Shop Channel client: all credit to [Open Shop Channel](https://oscwii.org), the Open Shop Channel Team and Repository Manager.
 
 **Add** takes any program, shortcut or disc, and Dolphin.exe or a launcher that isn't in the usual place.
 

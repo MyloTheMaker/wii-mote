@@ -7,10 +7,13 @@ put('docs/Dolphin Emulator/Config/Dolphin.ini', `[General]\r\nISOPaths = 1\r\nIS
 put('local/Programs/PrismLauncher/prismlauncher.exe'); put('roaming/PrismLauncher/prismlauncher.cfg', '[General]\nInstanceDir=instances\n');
 put('roaming/PrismLauncher/instances/abc/instance.cfg', '[General]\nname=Encore test\n'); put('roaming/PrismLauncher/instances/.tmp/x');
 put('steam/steamapps/appmanifest_10.acf', '"AppState" { "appid" "10" "name" "Some Game" }'); put('steam/steamapps/appmanifest_228980.acf', '"appid" "228980" "name" "Steamworks Common Redistributables"');
-const make = () => new Games({ file: path.join(root, 'games.json'), documents: path.join(root, 'docs'), steam: path.join(root, 'steam'), env: { LOCALAPPDATA: path.join(root, 'local'), APPDATA: path.join(root, 'roaming') }, open() {}, started() {} });
+put('home/curseforge/minecraft/Instances/Pack A/minecraftinstance.json', JSON.stringify({ guid: 'f92bec02-7539-421d-82c4-aa3f826bd593', gameTypeID: 432, name: 'Pack  A', installedModpack: { thumbnailUrl: 'https://media.forgecdn.net/a.png' } }));
+put('home/curseforge/minecraft/Instances/Other/minecraftinstance.json', '{"guid":"0c","gameTypeID":1}'); put('home/curseforge/minecraft/Instances/Broken/minecraftinstance.json', '{');
+const opened = [];
+const make = () => new Games({ home: path.join(root, 'home'), file: path.join(root, 'games.json'), documents: path.join(root, 'docs'), steam: path.join(root, 'steam'), env: { LOCALAPPDATA: path.join(root, 'local'), APPDATA: path.join(root, 'roaming') }, open: x => opened.push(x), started() {} });
 test('finds Dolphin games, Minecraft instances and Steam games', () => {
   const r = make().list();
-  assert.deepEqual(r.items.map(g => [g.kind, g.name]), [['Minecraft', 'Encore test'], ['Dolphin', 'My Game'], ['Dolphin', 'Other Game'], ['Steam', 'Some Game']]);
+  assert.deepEqual(r.items.map(g => [g.kind, g.name]), [['Minecraft', 'Encore test'], ['Dolphin', 'My Game'], ['Dolphin', 'Other Game'], ['Minecraft', 'Pack A'], ['Steam', 'Some Game']]);
   assert.match(r.items[1].pic, /US\/TSTE01/); assert.equal(discId(rvz), 'TSTP02'); assert.equal(r.dolphin.found, false);
 });
 test('starts them the right way, and remembers', () => {
@@ -18,6 +21,7 @@ test('starts them the right way, and remembers', () => {
   assert.match(g.launch('disc:' + iso), /Where is Dolphin/);
   g.add([put('Dolphin.exe')]); g.launch('disc:' + iso); g.launch('prism:abc');
   assert.deepEqual([ran[0][0], ran[0][1].at(-1), ran[0][1][0]], ['Dolphin.exe', iso, '-b']); assert.deepEqual(ran[1], ['prismlauncher.exe', ['--launch', 'abc']]);
+  g.launch('curseforge:f92bec02-7539-421d-82c4-aa3f826bd593'); assert.deepEqual(opened, ['curseforge://launch-game?instanceId=f92bec02-7539-421d-82c4-aa3f826bd593&gameId=432']);
   assert.match(g.launch('nothing'), /any more/);
   assert.ok(make().list().items[0].played);
 });

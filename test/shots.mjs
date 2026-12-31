@@ -25,7 +25,7 @@ if (!live) {
     ipcMain.removeHandler('player'); ipcMain.handle('player', () => globalThis.ad);
     ipcMain.removeHandler('click'); ipcMain.handle('click', () => { globalThis.clicks++; });
     ipcMain.removeHandler('signin'); ipcMain.handle('signin', () => { globalThis.me = 'Test Person'; return true; });
-    ipcMain.handle('yt', (e, { what }) => what === 'account' ? { name: globalThis.me } : what === 'suggest' ? ['lofi beats', 'lofi radio', 'lofi rain'] : { items: what === 'more' ? [] : items, more: '', title: 'Workshop Nine', about: null });
+    ipcMain.handle('yt', (e, { what }) => what === 'sponsors' ? [[300, 360]] : what === 'account' ? { name: globalThis.me } : what === 'suggest' ? ['lofi beats', 'lofi radio', 'lofi rain'] : { items: what === 'more' ? [] : items, more: '', title: 'Workshop Nine', about: null });
   });
   await page.route(/ytimg/, r => { const n = +/fake0*(\d+)/.exec(r.request().url())[1]; r.fulfill({ contentType: 'image/svg+xml', body: `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360"><rect width="640" height="360" fill="hsl(${n * 47} 45% 45%)"/><circle cx="${120 + n * 20}" cy="180" r="110" fill="hsl(${n * 47 + 40} 60% 65%)"/></svg>` }); });
   await page.route(/iframe_api/, r => r.fulfill({ contentType: 'text/javascript', body: `
@@ -96,6 +96,7 @@ if (!live) {
   await ad(null); await page.evaluate(() => fakePlayer.say(0)); await wait(700); check('the video goes on by itself after an ad', await page.evaluate(() => fakePlayer.s) === 1 && !await over());
   await page.evaluate(() => fakePlayer.say(2)); await wait(5000); check('and is woken if YouTube leaves it paused', await page.evaluate(() => fakePlayer.s) === 1);
   await page.evaluate(() => { fakePlayer.t = 34; }); await wait(400);
+  await page.evaluate(() => { fakePlayer.t = 301; }); await wait(900); check('skips a sponsor', await page.evaluate(() => fakePlayer.t) >= 360); await page.evaluate(() => { fakePlayer.t = 34; }); await wait(500);
   await press('up'); check('buttons open', await on() === 'Pause'); await shot('09-player-buttons');
   await press('down'); check('next videos below', /ago/.test(await on())); await press('b'); await press('a'); await shot('10-paused'); await press('a');
   await page.evaluate(() => { fakePlayer.t = 724; fakePlayer.say(0); }); await wait(900); await shot('11-next'); check('offers the next one', await page.locator('.later').isVisible());

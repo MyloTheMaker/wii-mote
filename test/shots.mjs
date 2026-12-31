@@ -111,8 +111,17 @@ if (!live) {
   await press('home'); await app.evaluate(({ ipcMain }) => { ipcMain.removeHandler('update'); ipcMain.handle('update', () => ({ version: '', busy: false, percent: 0, problem: '' })); });
   await page.locator('.chip', { hasText: 'Check for updates' }).evaluate(e => e.act()); await wait(400); check('checks for updates', /up to date/.test(await page.locator('#toast').innerText())); await shot('24-check'); await send('update', { version: '9.9.9', busy: false, percent: 0, problem: '' }); check('offers an update', await page.locator('.chip', { hasText: 'Update to 9.9.9' }).isVisible()); await shot('20-update');
   await send('update', { version: '9.9.9', busy: true, percent: 42, problem: '' }); check('shows the download', await page.locator('.chip', { hasText: 'Downloading 42%' }).isVisible()); await send('update', { version: '', busy: false, percent: 0, problem: '' });
+  // the menu, saved videos, the sleep timer
+  await app.evaluate(({ ipcMain }) => { ipcMain.removeHandler('recent-games'); ipcMain.handle('recent-games', () => [{ key: 'k1', kind: 'Dolphin', name: 'A Wii game' }]); });
+  await page.locator('.chip', { hasText: 'Settings' }).evaluate(e => e.act()); await page.locator('.row', { hasText: 'Main menu' }).evaluate(e => e.act()); await page.locator('.row', { hasText: 'Add a website' }).evaluate(e => e.act()); await wait(200);
+  await page.keyboard.type('archive.org/details/movies'); await shot('25-website'); await press('plus'); await page.locator('.row:visible', { hasText: 'Kick' }).evaluate(e => e.act()); await shot('26-menu'); await press('home'); await wait(500);
+  const names = await page.locator('.tile').allInnerTexts(); console.log(names.join(', ')); check('own website and hidden tile', names.includes('Archive.org') && !names.includes('Kick')); check('play again', await page.locator('.recent .game').count() === 1); await shot('27-hub-own');
+  await page.locator('.tile.youtube').evaluate(e => e.act()); await wait(1200); await page.locator('.scroll:visible .card').nth(6).evaluate(e => e.act()); await wait(900); await press('up');
+  await page.locator('.hud .chip', { hasText: 'Save' }).evaluate(e => e.act()); await page.locator('.hud .chip', { hasText: 'Sleep timer' }).evaluate(e => e.act()); await wait(300); await shot('28-player');
+  check('sleep timer', /Sleep in 15 min/.test(await page.locator('.hud .chips').innerText())); await press('b', 'b'); await wait(500); check('saved videos', /Saved/.test(await page.locator('.scroll:visible .chips').innerText())); await press('home'); await wait(300);
+  await page.locator('.chip', { hasText: 'Turn off' }).evaluate(e => e.act()); await wait(200); await shot('29-off'); await press('b');
   // games
-  await press('home'); await wait(300); await press('right');
+  await press('home'); await wait(300); await page.locator('.tile.youtube').evaluate(e => e.dispatchEvent(new MouseEvent('mouseover'))); for (let i = 0; i < 4; i++) await press('up'); for (let i = 0; i < 5; i++) await press('left'); await press('right');
   check('Games is beside YouTube', await on() === 'Games');
   if (!exe) await app.evaluate(({ ipcMain }) => { ipcMain.removeHandler('games'); ipcMain.handle('games', () => ({ dolphin: { found: true }, items: [['Minecraft', 'Encore test'], ['Minecraft', 'Padventure dev'], ['Dolphin', 'A Wii game'], ['Dolphin', 'A GameCube game'], ['Steam', 'Some PC game'], ['Added', 'My shortcut']].map(([kind, name], i) => ({ key: 'k' + i, kind, name, added: i === 5 })) })); });
   await press('a'); await wait(1500); await shot('18-games');

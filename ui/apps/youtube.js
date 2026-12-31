@@ -87,12 +87,13 @@ function start() {
   };
   const chip = (name, load, empty) => pick('button.chip', () => show(name, load, empty), name);
   const mark = () => { for (const c of chips.children) c.classList.toggle('set', c.textContent === tab); };
-  let drawn = -1;
+  let drawn = -1, saved = 0;
   const draw = () => {
     drawn = changed;
     chips.replaceChildren(pick('button.chip.find', () => go(search()), 'Search'), chip('For you', forYou),
       ...(account.name ? [chip('Subscriptions', mine('subscriptions'), 'No new videos from your subscriptions.'), chip('History', mine('history'), 'Nothing in your history.')] : []),
       ...(!account.name || S.follows.length ? [chip('Following', following, 'Channels you follow show up here. Open a channel and choose “Follow”.')] : []),
+      ...(S.later.length ? [chip('Saved', async () => ({ items: S.later }), 'Nothing saved.')] : []),
       ...TOPICS.map(t => chip(t, () => topic(t))),
       account.name ? '' : pick('button.chip', async () => { if (await signIn() && now() === s) s.show(); }, 'Sign in'));
     mark();
@@ -103,10 +104,13 @@ function start() {
     // from further down, B goes to the top first
     pad(b, again) { if (b === 'b' && !again && s.el.scrollTop > 300) { focus(chips.querySelector('.set')); s.el.scrollTo({ top: 0, behavior: 'smooth' }); return true; } return false; },
     async show() {
-      if (drawn === changed) return;
+      if (drawn === changed && saved === S.later.length) return;
       if (!account.known) await busy(check());
-      if (drawn === changed) return;
+      const only = drawn === changed; // just a saved video came or went
+      if (only && saved === S.later.length) return;
+      saved = S.later.length;
       draw();
+      if (only && tab !== 'Saved') return;
       s.focus = chips.children[1]; if (now() === s) focus(s.focus, true);
       s.focus.act();
     },

@@ -1,4 +1,4 @@
-import { S, h, pick, save, go, back, now, focus, move, toast, legend, busy } from '../core.js';
+import { S, h, pick, save, go, back, now, focus, move, toast, legend, busy, sleepIn, sleepLeft } from '../core.js';
 import { ask, card, channel, seen, signIn } from './youtube.js';
 import { LOOK, CAPTIONS } from '../probe.mjs';
 
@@ -55,6 +55,8 @@ async function wholePage(box, id, at, on) {
   };
 }
 
+const NAPS = [0, 15, 30, 60, 90];
+let nap = 0;
 const SPEEDS = [1, 1.25, 1.5, 2, .75];
 export default function player(video) {
   let v = video, p = null, run = 0, state = '', t = 0, d = 0, ad = false, skip = null, open = false, gone = false, timer, poll, soon, jump = 0, jumpTimer, speed = 1, list = [], saved = 0,
@@ -66,6 +68,8 @@ export default function player(video) {
     again: pick('button.chip', () => { seek(0); }, 'From the start'),
     captions: pick('button.chip', async () => { await p?.captions(); setTimeout(look, 300); }, 'Captions'),
     speed: pick('button.chip', () => { speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]; p?.speed(speed); b.speed.textContent = `Speed ${speed}×`; }, 'Speed 1×'),
+    later: pick('button.chip', () => { const { kind, id, title, channel, channelId, len, info } = v, has = S.later.some(x => x.id === id); S.later = has ? S.later.filter(x => x.id !== id) : [{ kind, id, title, channel, channelId, len, info }, ...S.later].slice(0, 200); save(); flash(has ? 'Not saved any more' : 'Saved'); draw(); }, 'Save'),
+    sleep: pick('button.chip', () => { nap = NAPS[(NAPS.indexOf(nap) + 1) % NAPS.length]; sleepIn(nap); draw(); }, 'Sleep timer'),
     channel: pick('button.chip', () => { if (v.channelId) go(channel(v.channelId, v.channel)); }, 'Channel'),
   };
   const hud = h('div.hud', h('div.what', title, who), h('div.line', h('div.track', bar), clock), h('div.chips', Object.values(b)), upnext);
@@ -84,6 +88,9 @@ export default function player(video) {
     bar.style.width = d ? Math.min(100, (jump ? jump : t) / d * 100) + '%' : '0';
     clock.textContent = v.live ? 'LIVE' : `${time(jump || t)} / ${time(d)}`;
     b.play.textContent = state === 'paused' || state === 'ended' ? 'Play' : 'Pause';
+    const left = sleepLeft(); if (!left) nap = 0;
+    b.sleep.textContent = left ? `Sleep in ${left} min` : 'Sleep timer'; b.sleep.classList.toggle('set', !!left);
+    const kept = S.later.some(x => x.id === v.id); b.later.textContent = kept ? 'Saved' : 'Save'; b.later.classList.toggle('set', kept);
     b.channel.hidden = !v.channelId; b.channel.textContent = v.channel || 'Channel';
     jumpAd.hidden = !skip; adNote.hidden = !ad; el.classList.toggle('ad', ad);
   };
@@ -228,6 +235,7 @@ export default function player(video) {
     scope: () => msg.classList.contains('on') ? msg : hud,
     legend: () => open ? [['a', 'Choose'], ['b', 'Close']] : [['a', 'Play / pause'], ['dpad', 'Skip, more'], ['plus', 'Louder'], ['minus', 'Quieter'], ['b', 'Back']],
     show() { if (gone) return; if (!run) load(v); else { el.classList.add('awake'); draw(); } },
+    doze() { wanted = false; p?.pause(); cancel(); remember(); el.classList.add('awake'); },
     hide() { if (s.left) return; wanted = false; p?.pause(); cancel(); remember(); },
     pad(k, again) {
       if (k === 'plus' || k === 'minus') { volume(k === 'plus' ? 5 : -5); return true; }

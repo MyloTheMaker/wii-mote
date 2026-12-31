@@ -5,7 +5,7 @@ const { Services, SERVICES, browser } = createRequire(import.meta.url)('../src/s
 const heard = [], wait = ms => new Promise(r => setTimeout(r, ms));
 const page = n => `<!doctype html><title>${n}</title><body style="margin:0;background:#123"><style>a{position:absolute;width:20vw;height:20vh;background:#fff}</style>
 <a id=one href="/two" style="left:10vw;top:10vh">1</a><a id=two href="#x" style="left:40vw;top:10vh">2</a><a id=three href="#y" style="left:40vw;top:50vh">3</a>
-<input id=box style="position:absolute;left:70vw;top:10vh"><script>const say = t => fetch('/say?' + encodeURIComponent(t)); say('open ${n} ' + innerWidth + 'x' + innerHeight + ' of ' + screen.width + 'x' + screen.height);
+<input id=box style="position:absolute;left:70vw;top:10vh;width:20vw;height:20vh"><script>const say = t => fetch('/say?' + encodeURIComponent(t)); say('open ${n} ' + innerWidth + 'x' + innerHeight + ' of ' + screen.width + 'x' + screen.height);
 addEventListener('focusin', e => say('focus ' + e.target.id)); addEventListener('click', e => say('click ' + e.target.id)); addEventListener('keydown', e => say('key ' + e.key)); addEventListener('input', e => say('box ' + e.target.value)); addEventListener('mousemove', () => say('mouse'), { once: true }); addEventListener('pageshow', e => e.persisted && say('open again ${n}'));</script>`;
 const server = http.createServer((q, a) => { if (q.url.startsWith('/say?')) { heard.push(decodeURIComponent(q.url.slice(5))); a.end(); return; } a.setHeader('Content-Type', 'text/html'); a.end(page(q.url === '/two' ? 'second' : 'first')); });
 await new Promise(r => server.listen(0, '127.0.0.1', r));

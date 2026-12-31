@@ -11,7 +11,7 @@ const SERVICES = {
   tubi: 'https://tubitv.com/', pluto: 'https://pluto.tv/live-tv', twitch: 'https://www.twitch.tv/', kick: 'https://kick.com/',
   plex: 'https://watch.plex.tv/', roku: 'https://therokuchannel.roku.com/', dailymotion: 'https://www.dailymotion.com/',
 };
-const address = ({ id, video }) => id === 'youtube' && /^[\w-]{11}$/.test(video || '') ? 'https://www.youtube.com/watch?v=' + video : SERVICES[id];
+const address = ({ id, video, url }) => id === 'site' ? (/^https?:\/\/[^\s"]+$/i.test(url || '') ? new URL(url).href : '') : id === 'youtube' && /^[\w-]{11}$/.test(video || '') ? 'https://www.youtube.com/watch?v=' + video : SERVICES[id];
 
 function browser() {
   const e = process.env, at = [e['ProgramFiles(x86)'], e.ProgramFiles, e.LOCALAPPDATA].filter(Boolean);

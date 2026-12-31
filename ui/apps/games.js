@@ -1,7 +1,7 @@
 import homebrew from './homebrew.js';
 import { h, pick, go, now, focus, busy, toast, current } from '../core.js';
 
-function tile(g) {
+export function tile(g) {
   const img = g.pic && h('img', { src: g.pic, alt: '', loading: 'lazy', onerror: () => img.remove() });
   const c = pick('button.card.game', async () => { toast(`Starting ${g.name}. Hold HOME to come back`); const e = await hub.ask('play', g.key); if (e) toast(e); }, h('div.pic', h('span', g.name), img), h('b', g.name), h('small', g.kind));
   c.game = g;

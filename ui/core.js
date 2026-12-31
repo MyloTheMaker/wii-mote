@@ -19,13 +19,13 @@ export function h(what, ...rest) {
 export const pick = (what, act, ...rest) => { const e = h(what, { tabIndex: -1 }, ...rest); e.dataset.f = ''; e.act = act; return e; };
 
 // ---- what it remembers
-export const S = { settings: { fullscreen: true, dark: true, style: 'pointer', speed: 1, flip: false, autoplay: true, volume: 80, quickads: true, sponsors: true }, history: [], follows: [], searches: [] };
+export const S = { settings: { fullscreen: true, dark: true, style: 'pointer', speed: 1, flip: false, autoplay: true, volume: 80, quickads: true, sponsors: true, rumble: true, sites: [], hidden: [] }, later: [], history: [], follows: [], searches: [] };
 let saving;
 export const save = () => { clearTimeout(saving); saving = setTimeout(() => hub.ask('save', S), 400); };
 export async function start() {
   const d = await hub.ask('load');
   Object.assign(S.settings, d.settings);
-  for (const k of ['history', 'follows', 'searches']) if (Array.isArray(d[k])) S[k] = d[k];
+  for (const k of ['history', 'follows', 'searches', 'later']) if (Array.isArray(d[k])) S[k] = d[k];
   look();
 }
 export const look = () => document.documentElement.classList.toggle('night', S.settings.dark);
@@ -120,8 +120,9 @@ hub.on('pad', ({ b, down }) => {
     return;
   }
   if (!down) return;
-  press(b);
-  const again = () => { press(b, true); held[b] = setTimeout(again, 105); };
+  const feel = f => { const was = chosen; f(); if (S.settings.rumble && chosen && chosen !== was && ARROWS.includes(b)) hub.ask('buzz', 25); };
+  feel(() => press(b));
+  const again = () => { feel(() => press(b, true)); held[b] = setTimeout(again, 105); };
   if (ARROWS.includes(b) || b === 'plus' || b === 'minus') held[b] = setTimeout(again, 400);
 });
 window.addEventListener('blur', () => {
@@ -164,6 +165,12 @@ window.addEventListener('keydown', e => {
 let mouse;
 window.addEventListener('mousemove', () => { document.body.classList.add('mouse'); clearTimeout(mouse); mouse = setTimeout(() => document.body.classList.remove('mouse'), 2500); now()?.stir?.(); });
 window.addEventListener('click', e => { const f = e.target.closest?.('[data-f]'); if (f && area().contains(f)) { focus(f, 'pointer'); choose(); } });
+
+// ---- the sleep timer: stops the video after a while
+let sleepAt = 0;
+export const sleepLeft = () => sleepAt ? Math.max(1, Math.ceil((sleepAt - Date.now()) / 60000)) : 0;
+export function sleepIn(minutes) { sleepAt = minutes ? Date.now() + minutes * 60000 : 0; }
+setInterval(() => { if (!sleepAt || Date.now() < sleepAt) return; sleepAt = 0; if (now()?.doze) { now().doze(); toast('Sleep timer: stopped. Good night'); } }, 1000);
 
 // ---- tilt
 export let motion = false;

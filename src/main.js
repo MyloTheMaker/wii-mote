@@ -79,6 +79,12 @@ answer('fullscreen', on => win.setFullScreen(!!on));
 // The single .exe unpacks itself somewhere else to run, so Windows has to be told about the .exe itself.
 const itself = () => ({ path: process.env.PORTABLE_EXECUTABLE_FILE || process.execPath });
 answer('autostart', on => { if (process.platform !== 'win32' || !app.isPackaged) return false; if (on !== undefined) app.setLoginItemSettings({ ...itself(), openAtLogin: !!on }); return app.getLoginItemSettings(itself()).openAtLogin; });
+answer('buzz', ms => wii && wii.buzz(+ms || 0));
+answer('power', what => {
+  if (process.platform !== 'win32') return;
+  if (what === 'sleep') require('koffi').load('powrprof.dll').func('__stdcall', 'SetSuspendState', 'uint8', ['uint8', 'uint8', 'uint8']).async(0, 0, 0, () => {});
+  if (what === 'off') execFile('shutdown', ['/s', '/t', '3'], { windowsHide: true }, () => app.quit());
+});
 answer('quit', () => app.quit());
 answer('aim', on => wii && wii.aim(!!on));
 answer('remotes', () => wii ? wii.state() : { remotes: [], problem: '' });
@@ -208,6 +214,7 @@ answer('play', key => {
   if (e) game = null; else setTimeout(() => tell('Hold HOME to come back, or 5 seconds to close it'), 1500);
   return e;
 });
+answer('recent-games', () => games.recent());
 answer('remove', key => games.remove(key));
 answer('add', async () => {
   const r = await dialog.showOpenDialog(win, { title: 'Add games', buttonLabel: 'Add', properties: ['openFile', 'multiSelections', 'dontAddToRecent', 'noResolveAliases'], filters: [{ name: 'Games, shortcuts, launchers and discs', extensions: [...RUNS, ...DISC].map(x => x.slice(1)) }] });

@@ -133,6 +133,8 @@ class Games {
     items.sort((a, b) => b.played - a.played || a.name.localeCompare(b.name, undefined, { numeric: true }));
     return { items, dolphin: { found: !!dolphin.exe, known: dolphin.known } };
   }
+  /** The last few that were played */
+  recent() { return this.list().items.filter(g => g.played).slice(0, 4); }
   launch(key) {
     const g = this.found.get(key);
     if (!g) return "It isn't there any more.";

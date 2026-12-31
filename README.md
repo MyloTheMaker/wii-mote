@@ -51,6 +51,13 @@ Tubi, Pluto TV, Twitch, Kick, Plex, the Roku Channel and Dailymotion open full s
 
 While a game runs, Wii-mote leaves the remote alone and only listens, so Dolphin can use it: set Wii Remote 1 to *Real Wii Remote* in Dolphin's controller settings. **Hold HOME** for a second to come back to the hub, where you can close the game or go on. **Keep holding it for five seconds** and whatever you opened closes and you're at the main menu. A game that hasn't closed eight seconds later is ended, so save first.
 
+## Other things
+
+- **Main menu:** *Settings > Main menu* hides tiles and adds websites of your own, which open like the other services.
+- **YouTube:** *Save* keeps a video for later under *Saved*. The *sleep timer* stops the video after a while.
+- **Turn off** closes the app, puts the PC to sleep or shuts it down.
+- The remote gives a tiny rumble when the choice moves. *Settings* can turn it off.
+
 ## Working on it
 
 `npm install`, `npm start`, `npm test`. Every push to `main` builds the .exe and publishes a release.

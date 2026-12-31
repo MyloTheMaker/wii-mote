@@ -1,7 +1,7 @@
 import { account, signIn, signOut } from './youtube.js';
 import { S, h, pick, save, look, toast, now, update, updateText, install } from '../core.js';
 
-export default function settings() {
+export default function settings(menu) {
   const o = S.settings;
   const row = (name, said, act) => { const e = pick('button.row', () => { act(); e.lastChild.textContent = said(); save(); }, h('span', name), h('em', said())); e.said = said; return e; };
   const flip = k => () => { o[k] = !o[k]; };
@@ -30,9 +30,11 @@ export default function settings() {
     full,
     row('Dark mode', () => o.dark ? 'On' : 'Off', () => { o.dark = !o.dark; look(); }),
     row('Play the next video by itself', () => o.autoplay ? 'On' : 'Off', flip('autoplay')),
+    pick('button.row', () => menu(), h('span', 'Main menu'), h('em', 'Tiles and websites')),
     row('YouTube ads', () => o.quickads ? 'Silent, skipped at once' : 'As they are', flip('quickads')),
     row("Creators' own sponsor parts", () => o.sponsors ? 'Skipped' : 'Played', flip('sponsors')),
     auto,
+    row('Rumble when moving', () => o.rumble ? 'On' : 'Off', flip('rumble')),
     row('Tilt moves', () => o.style === 'pointer' ? 'A pointer' : 'Step by step', () => { o.style = o.style === 'pointer' ? 'steps' : 'pointer'; }),
     row('Tilt speed', () => (SPEED.find(s => s[0] === o.speed) || SPEED[1])[1], () => { o.speed = SPEED[(SPEED.findIndex(s => s[0] === o.speed) + 1) % 3][0]; }),
     row('Tilt up and down', () => o.flip ? 'Reversed' : 'Normal', flip('flip')),

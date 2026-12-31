@@ -1,7 +1,9 @@
 import { S, h, pick, start, go, save, look, toast, shortcut, pads, install, update, updateText } from './core.js';
 import youtube, { card } from './apps/youtube.js';
-import games from './apps/games.js';
-import services from './apps/services.js';
+import games, { tile } from './apps/games.js';
+import services, { openSite } from './apps/services.js';
+import menu, { sites } from './apps/menu.js';
+import power from './apps/power.js';
 import remote from './apps/remote.js';
 import settings from './apps/settings.js';
 
@@ -10,7 +12,17 @@ const APPS = [youtube, games, ...services];
 
 const says = h('small');
 const dark = pick('button.chip', () => { S.settings.dark = !S.settings.dark; look(); save(); hubScreen.show(); });
-const recent = h('section.recent');
+const recent = h('section.recent'), again = h('section.recent'), tiles = h('div.tiles');
+let drawn = '';
+/** The tiles: what isn't hidden, then your own websites */
+function draw() {
+  const o = S.settings, is = JSON.stringify([o.hidden, o.sites]);
+  if (is === drawn) return;
+  drawn = is;
+  const l = [...APPS.filter(a => !o.hidden.includes(a.id)), ...sites(openSite)];
+  tiles.replaceChildren(...l.map(a => pick(`button.tile.${a.id}`, () => a.open(), h('b', a.name))));
+  tiles.style.setProperty('--rows', Math.max(2, Math.ceil((l.length + (o.hidden.includes('youtube') ? 0 : 3)) / 6)));
+}
 let looking = false;
 const fresh = pick('button.chip', async () => {
   if (update.version || update.busy) return install();
@@ -22,17 +34,18 @@ const fresh = pick('button.chip', async () => {
 });
 const hubScreen = {
   el: h('div.hub.scroll',
-    h('div.tiles', APPS.map(a => pick(`button.tile.${a.id}`, () => a.open(), h('b', a.name)))),
+    tiles,
     h('div.chips',
       pick('button.chip', () => go(remote()), 'Wii Remote ', says),
-      dark, pick('button.chip', () => go(settings()), 'Settings'), fresh, pick('button.chip', () => hub.ask('quit'), 'Quit')),
-    recent),
+      dark, pick('button.chip', () => go(settings(() => go(menu(APPS)))), 'Settings'), fresh, pick('button.chip', () => go(power()), 'Turn off')),
+    recent, again),
   legend: () => [['a', 'Choose'], ['2', 'Search']],
   pad: b => b === 'b' || b === 'home',
   remotes() { const r = pads().remotes[0]; says.textContent = r ? r.battery >= 0 ? `${r.battery}%` : 'connected' : 'not connected'; },
   updates() { fresh.textContent = updateText() || (looking ? 'Checking…' : 'Check for updates'); fresh.classList.toggle('set', !!updateText()); },
   show() {
-    this.remotes(); this.updates();
+    this.remotes(); this.updates(); draw();
+    hub.ask('recent-games').then(l => again.replaceChildren(...(l.length ? [h('h2', 'Play again'), h('div.grid', l.map(tile))] : [])));
     dark.textContent = S.settings.dark ? 'Light mode' : 'Dark mode';
     const l = S.history.filter(v => v.d && v.t > 15 && v.t < v.d * .95).slice(0, 4);
     recent.replaceChildren(...(l.length ? [h('h2', 'Keep watching'), h('div.grid', l.map(v => card(v)))] : []));

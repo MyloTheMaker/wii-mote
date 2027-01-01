@@ -20,7 +20,7 @@ export function h(what, ...rest) {
 export const pick = (what, act, ...rest) => { const e = h(what, { tabIndex: -1 }, ...rest); e.dataset.f = ''; e.act = act; return e; };
 
 // ---- what it remembers
-export const S = { settings: { fullscreen: true, dark: true, style: 'pointer', speed: 1, flip: false, autoplay: true, volume: 80, quickads: true, sponsors: true, rumble: true, sites: [], hidden: [], extra: [], order: [], layout: 'tiles', sort: 'used', accent: 0, back: 'glow', wall: '', size: 1, sounds: true, clock24: false, saver: 10, city: null, swapAB: false, phone: false, pins: [], names: {}, tones: {}, gone: {}, met: false, news: 0, name: '', notes: false, noteText: true, noteApps: {}, playing: false, mailShow: 'count', servers: [], discordShow: false, titles: false }, used: {}, scores: {}, later: [], history: [], follows: [], searches: [] };
+export const S = { settings: { fullscreen: true, dark: true, style: 'pointer', speed: 1, flip: false, autoplay: true, volume: 80, quickads: true, sponsors: true, rumble: true, sites: [], hidden: [], extra: [], order: [], layout: 'tiles', sort: 'used', accent: 0, back: 'glow', wall: '', size: 1, sounds: true, clock24: false, saver: 10, city: null, swapAB: false, phone: false, pins: [], names: {}, tones: {}, gone: {}, met: false, news: 0, name: '', notes: false, noteText: true, noteApps: {}, playing: false, mailShow: 'count', servers: [], discordShow: false, titles: false, lock: null, locked: [], saverPics: false }, used: {}, scores: {}, later: [], history: [], follows: [], searches: [] };
 let saving;
 let shut = false;
 /** Before everything is read anew: nothing old may be written over it. */
@@ -61,9 +61,11 @@ export function stir() { touched = Date.now(); if (!asleep) return false; asleep
 setInterval(() => {
   const n = S.settings.saver; if (asleep) { drift(); return; }
   if (!n || Date.now() - touched < n * 60e3 || !document.hasFocus() || now()?.awake?.()) return;
-  asleep = true; drift(); $('#saver').hidden = false;
+  asleep = true; drift(); $('#saver').hidden = false; $('#saver').className = ''; pics = []; if (n && S.settings.saverPics) hub.ask('library-photos').then(l => { pics = l; if (asleep) { $('#saver').classList.toggle('pics', !!l.length); drift(); } });
 }, 5000);
-function drift() { const e = $('#saver > div'); e.style.translate = `${Math.random() * 40 - 20}vw ${Math.random() * 40 - 20}vh`; $('#saver b').textContent = $('#clock').textContent; $('#saver span').textContent = [new Date().toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' }), sky && `${sky.now}°, ${sky.low}° to ${sky.high}°`].filter(Boolean).join('  ·  '); }
+let pics = [], pic = 0, lastPic = 0;
+function drift() { if (pics.length && Date.now() - lastPic > 11e3) { lastPic = Date.now(); const i = new Image(); i.onload = () => { const old = [...$('#saver').querySelectorAll('img')]; $('#saver').prepend(i); requestAnimationFrame(() => i.classList.add('on')); setTimeout(() => old.forEach(x => x.remove()), 2000); }; i.src = '/media/' + pics[pic++ % pics.length]; }
+  const e = $('#saver > div'); e.style.translate = `${Math.random() * 40 - 20}vw ${Math.random() * 40 - 20}vh`; $('#saver b').textContent = $('#clock').textContent; $('#saver span').textContent = [new Date().toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' }), sky && `${sky.now}°, ${sky.low}° to ${sky.high}°`].filter(Boolean).join('  ·  '); }
 
 // ---- small signs
 let work = 0, fade;

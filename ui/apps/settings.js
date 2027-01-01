@@ -1,4 +1,5 @@
 import looks from './look.js';
+import locks from '../lock.js';
 import { account, signIn, signOut } from './youtube.js';
 import { S, h, pick, go, save, look, toast, now, update, updateText, install } from '../core.js';
 
@@ -41,6 +42,7 @@ export default function settings(to) {
     row('Tilt speed', () => (SPEED.find(s => s[0] === o.speed) || SPEED[1])[1], () => { o.speed = SPEED[(SPEED.findIndex(s => s[0] === o.speed) + 1) % 3][0]; }),
     row('Tilt up and down', () => o.flip ? 'Reversed' : 'Normal', flip('flip')),
     row('Clear watch and search history', () => sure ? 'Press again to clear' : S.history.length || S.searches.length ? '' : 'Empty', () => { if (sure) { S.history = []; S.searches = []; toast('History cleared'); } sure = !sure && !!(S.history.length || S.searches.length); }),
+    pick('button.row', () => go(locks()), h('span', 'Lock'), h('em', o.lock ? 'On' : 'Off')),
     pick('button.row', () => to.backup(), h('span', 'Backup'), h('em', 'Save it, bring it back, start over')),
     updates,
     pick('button.row', () => to.help(), h('span', 'Help'), h('em', "Buttons, what's new, problems"))), version);

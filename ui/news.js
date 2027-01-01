@@ -20,4 +20,9 @@ export default [[
   'More than thirty more apps to link: Google Messages, Facebook, Netflix, Disney+, Crunchyroll, Steam Chat, Modrinth, GitHub and more.',
 ], [
   'Showing what you’re doing on Discord is one switch now: Link apps, Discord, Show what I’m doing.',
+], [
+  'My files: play the videos, music and photos on this PC. With subtitles, slideshows, and it knows where you stopped.',
+  'The screen that comes on when nobody’s there can show your photos.',
+  'Lock: a code of buttons for the tiles and settings not everybody should open. It’s in Settings.',
+  'Happy New Year! Wii-mote counts down the last hour of the year, with fireworks at midnight.',
 ]];

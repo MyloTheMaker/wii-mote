@@ -1,3 +1,4 @@
+import { guard } from '../lock.js';
 import { S, h, pick, save, go, back, now, focus, busy, toast, move, choose, current, legend } from '../core.js';
 import player from './player.js';
 
@@ -22,7 +23,7 @@ export function card(v) {
   if (v.kind === 'channel') return pick('button.card.chan', () => go(channel(v.id, v.title)), h('img', { src: v.face, alt: '' }), h('b', v.title), h('small', 'Channel'));
   const img = h('img', { src: `https://i.ytimg.com/vi/${v.id}/hq720.jpg`, alt: '', loading: 'lazy', onerror: () => { if (!img.src.includes('mqdefault')) img.src = `https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`; } });
   const was = seen(v.id), done = was?.d ? Math.min(1, was.t / was.d) : 0;
-  return pick('button.card', () => go(player(v)),
+  return pick('button.card', () => guard(['youtube'], () => go(player(v))),
     h('div.pic', img, v.live ? h('i.live', 'LIVE') : v.len && h('i', v.len), done > .01 && h('u', { style: `width:${done * 100}%` })),
     h('b', v.title), h('small', [v.channel, v.info].filter(Boolean).join(' · ')));
 }
@@ -196,4 +197,4 @@ export function channel(id, title) {
   };
 }
 
-export default { id: 'youtube', name: 'YouTube', open: () => go(start()), find: () => { if (!now().bare) go(search()); } };
+export default { id: 'youtube', name: 'YouTube', open: () => go(start()), find: () => { if (!now().bare) guard(['youtube'], () => go(search())); } };

@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, dialog, ipcMain, net, safeStorage, screen, session, shell, utilityProcess } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, nativeImage, net, safeStorage, screen, session, shell, utilityProcess } = require('electron');
 const { execFile } = require('node:child_process');
 const http = require('node:http'), fs = require('node:fs'), path = require('node:path');
 const { YouTube } = require('./youtube');
@@ -16,6 +16,7 @@ const { Phone } = require('./phone');
 const { Updater } = require('./update');
 const keep = require('./keep');
 const { Log } = require('./log');
+const { Library } = require('./library');
 const { Mail } = require('./mail');
 const { Listener } = require('./listen');
 const { APP: DISCORD, Servers, Presence } = require('./discord');
@@ -29,7 +30,7 @@ app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 for (const k of ['WM_OLD', 'WM_NEW']) delete process.env[k];
 const APP = 'dev.mylothemaker.wiimote', EXE = process.env.PORTABLE_EXECUTABLE_FILE || process.execPath;
 app.setAppUserModelId(APP);
-let win, wii, origin, services, probe, login, hint, phone, games, homebrew, retro, miis, pc, w32, mail, settings = {};
+let win, wii, origin, services, probe, login, hint, phone, games, homebrew, retro, miis, pc, w32, mail, library, settings = {};
 const listener = new Listener(), profile = new Presence();
 
 // ---- what it remembers
@@ -54,6 +55,7 @@ function serve() {
       const d = app.getPath('userData'), w = fs.readdirSync(d).find(x => /^wallpaper\./.test(x));
       if (w) { a.writeHead(200, { 'Content-Type': PICTURES[path.extname(w)], 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'max-age=31536000' }); fs.createReadStream(path.join(d, w)).pipe(a); return; }
     }
+    if (name.startsWith('/media/') && q.headers.host === new URL(origin).host && library) { library.serve(q, a, name.slice(7)).catch(() => a.destroy()); return; }
     const f = path.join(UI, name === '/' ? 'index.html' : name), type = TYPES[path.extname(f)];
     if (q.headers.host !== new URL(origin).host || !f.startsWith(UI + path.sep) || !type) { a.writeHead(404); a.end(); return; }
     fs.readFile(f, (e, b) => { a.writeHead(e ? 404 : 200, e ? {} : { 'Content-Type': type, 'Content-Security-Policy': CSP, 'Referrer-Policy': 'strict-origin-when-cross-origin', 'Cache-Control': 'no-store' }); a.end(b); });
@@ -105,7 +107,8 @@ const answer = (name, f) => ipcMain.handle(name, (e, x) => {
 });
 const cookies = () => session.defaultSession.cookies.get({ url: 'https://www.youtube.com' });
 const yt = new YouTube((u, o) => net.fetch(u, { ...o, credentials: 'omit' }), cookies);
-answer('load', load);
+// Started with --unlock: for whoever forgot the code of the lock
+answer('load', () => { const d = load(); if (process.argv.includes('--unlock') && d.settings) d.settings.lock = null; return d; });
 answer('save', d => { settings = d.settings || {}; save(d); });
 answer('yt', async ({ what, args }) => {
   if (!['search', 'more', 'related', 'channel', 'suggest', 'mine', 'account', 'sponsors'].includes(what)) throw new Error('unknown');
@@ -271,6 +274,7 @@ async function prepare() {
   // The password for mail is kept by Windows' own means: only this user on this PC can open it.
   const safe = safeStorage.isEncryptionAvailable() && (process.platform !== 'linux' || safeStorage.getSelectedStorageBackend() !== 'basic_text');
   mail = new Mail({ file: path.join(app.getPath('userData'), 'mail.bin'), lock: safe ? s => safeStorage.encryptString(s) : null, open: b => safeStorage.decryptString(b) });
+  library = new Library({ file: path.join(app.getPath('userData'), 'library.json'), thumb: async f => { if (process.platform === 'linux') return null; const i = await nativeImage.createThumbnailFromPath(f, { width: 480, height: 320 }); return i.isEmpty() ? null : i.toJPEG(82); } });
   phone = new Phone({ file: path.join(app.getPath('userData'), 'phone.txt') });
   phone.on('pad', p => route(p, 'phone'));
   phone.on('text', t => { if (services.active) services.text(t); else if (win.isFocused()) send('typed', [...t]); });
@@ -373,6 +377,15 @@ answer('wallpaper', async () => {
   fs.copyFileSync(r.filePaths[0], path.join(d, 'wallpaper' + x));
   return 'wallpaper' + x + '?' + Date.now();
 });
+// ---- videos, music and photos of one's own
+answer('library', id => library.list(String(id || '')));
+answer('library-add', async what => {
+  if (what === 'usual') return library.add(['videos', 'music', 'pictures'].map(k => app.getPath(k)));
+  const r = await dialog.showOpenDialog(win, { title: 'A folder with videos, music or photos', properties: ['openDirectory', 'multiSelections', 'dontAddToRecent'] }); return r.canceled ? null : library.add(r.filePaths);
+});
+answer('library-drop', id => library.drop(String(id)));
+answer('library-seen', x => library.seen(x || {}));
+answer('library-photos', () => library.photos());
 // ---- the weather
 const ask = async u => { const r = await net.fetch(u, { credentials: 'omit', signal: AbortSignal.timeout(12000) }); if (!r.ok) throw new Error(String(r.status)); return r.json(); };
 answer('city', async t => { try { const c = (await ask('https://geocoding-api.open-meteo.com/v1/search?count=1&language=en&name=' + encodeURIComponent(t))).results?.[0]; return c ? { name: c.name, land: c.admin1 || c.country || '', code: c.country_code, x: c.longitude, y: c.latitude } : null; } catch { return null; } });

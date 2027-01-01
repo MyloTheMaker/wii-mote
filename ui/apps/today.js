@@ -3,6 +3,7 @@ import { typing } from '../type.js';
 import { life, hello, messages, control, appName, ago } from '../life.js';
 import { mail, boxes } from './mail.js';
 import links from './links.js';
+import { guard } from '../lock.js';
 import discord, { people, face, upTo, refresh } from './discord.js';
 import { card } from './youtube.js';
 import { tile } from './games.js';
@@ -20,7 +21,7 @@ function today() {
   const top = h('h1'), day = h('p.big'), play = h('div'), post = h('div'), said = h('div'), pals = h('div'), on = h('div'), kindName = { person: '', parcel: 'Parcel', bill: 'Bill', date: 'Date', code: 'Security', rest: 'Newsletter' };
   let games = [], more = false;
   const s = {
-    el: h('div.scroll.today', top, day, h('div.chips', pick('button.chip', () => go(links()), 'Link apps'), pick('button.chip', () => go(naming(() => s.life())), 'Your name')), h('div.cols', post, h('div.side', play, pals, said)), on),
+    el: h('div.scroll.today', top, day, h('div.chips', pick('button.chip', () => guard(['settings'], () => go(links())), 'Link apps'), pick('button.chip', () => go(naming(() => s.life())), 'Your name')), h('div.cols', post, h('div.side', play, pals, said)), on),
     playPause() { control('toggle'); },
     life() {
       const was = current()?.what, m = life.mail, p = life.media, n = messages(), row = (what, act, ...rest) => { const e = pick('button.row', act, ...rest); e.what = what; return e; };

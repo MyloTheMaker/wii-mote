@@ -51,6 +51,14 @@ Tiles in pages of twelve, the ones you use most first: apps, services, websites 
 - **Messages:** new notifications from Discord and other programs that run on this PC. You choose which, and whether the text shows. They aren't stored.
 - **Now playing:** what Spotify, a browser or another player has on, with pause, next and previous.
 
+## My files
+
+Plays the videos, music and photos on the PC, from the folders you choose. It only reads them. MP4, WebM and most MKV files work, AVI and WMV don't. Subtitles are `.srt` or `.vtt` files with the same name next to the video. Music goes on while you're on other pages. *Settings > Look and sound* can show your photos when nobody's there.
+
+## Lock
+
+*Settings > Lock* makes a code of buttons. Settings, Link apps and the options of tiles ask for it then, and so does every tile you lock (B on the tile). It keeps small hands out, but it isn't a safe: whoever uses the PC itself can get around it. Forgot the code? Close Wii-mote and start it once with `--unlock` behind its name (Win+R, drag the .exe in, add ` --unlock`).
+
 ## Arcade
 
 Snake, Bricks, Targets, Doubles, Four in a row (alone or for two) and Mii pairs. Tilt works in Bricks and Targets.

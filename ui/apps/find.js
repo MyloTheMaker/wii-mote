@@ -2,12 +2,13 @@ import { S, h, pick, go, now, current, legend, toast } from '../core.js';
 import { match } from '../games.mjs';
 import { results } from './youtube.js';
 import { play } from './games.js';
+import { guard } from '../lock.js';
 const ROWS = ['1234567890', 'qwertyuiop', "asdfghjkl'", 'zxcvbnm,.-'];
 /** Looks through everything. places: [{ name, kind, open }] */
 export default function find(places) {
   let q = '', games = [];
   const field = h('div.field'), tips = h('div.tips'), keys = h('div.keys');
-  const tube = () => { const t = q.trim(); if (!t) return toast('Type something first'); S.searches = [t, ...S.searches.filter(x => x !== t)].slice(0, 8); go(results(t)); };
+  const tube = () => { const t = q.trim(); if (!t) return toast('Type something first'); S.searches = [t, ...S.searches.filter(x => x !== t)].slice(0, 8); guard(['youtube'], () => go(results(t))); };
   const tip = (name, kind, act) => pick('button.tip.two', act, h('span', name), h('small', kind));
   const draw = () => {
     field.replaceChildren(q || h('span', 'Search everything'), h('i'));

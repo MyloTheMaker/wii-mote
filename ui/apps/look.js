@@ -22,6 +22,7 @@ export default function looks() {
       row('Sounds', () => o.sounds ? 'On' : 'Off', () => { o.sounds = !o.sounds; blip('choose'); }),
       row('Clock', () => o.clock24 ? '24 hours' : '12 hours', () => { o.clock24 = !o.clock24; }),
       row('Clock over the screen when nobody’s there', () => IDLE.find(x => x[0] === o.saver)?.[1], by => cycle(IDLE.map(x => x[0]), 'saver', by)),
+      row('On that screen', () => o.saverPics ? 'Photos from My files' : 'Only the clock', () => { o.saverPics = !o.saverPics; }),
       pick('button.row', () => go(typing({ title: 'Weather for which city?', start: o.city?.name || '', hint: 'City', max: 60, wide: ' ', wideName: 'Space', go: 'Done', capital: true, async done(t) { if (!t) { o.city = null; save(); weather(); back(); return toast('No weather'); } const c = await hub.ask('city', t); if (!c) return toast('No such city found'); o.city = c; save(); weather(); s.where.textContent = c.name; back(); toast(`${c.name}, ${c.land}`); } })), h('span', 'Weather'), h('em', o.city?.name || 'Choose a city')))),
     legend: () => [['dpad', 'Left and right change it'], ['b', 'Back']],
     pad(b) { const e = s.el.querySelector('.row.on'); if ((b === 'left' || b === 'right') && e?.turn) { e.turn(b === 'right' ? 1 : -1); return true; } return false; },

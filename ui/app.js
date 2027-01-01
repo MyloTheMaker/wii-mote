@@ -2,6 +2,9 @@ import { $, S, h, pick, start, go, save, look, toast, shortcut, pads, gamepads, 
 import { fade, used } from './games.mjs';
 import arcade, { cabinets } from './apps/arcade.js';
 import options, { TONES } from './apps/tile.js';
+import library from './apps/library.js';
+import { guard, relock } from './lock.js';
+import './party.js';
 import find from './apps/find.js';
 import welcome from './apps/welcome.js';
 import help, { news, buttons } from './apps/help.js';
@@ -22,7 +25,7 @@ import remote from './apps/remote.js';
 import settings from './apps/settings.js';
 
 /** What's in the hub, in this order. Each is { id, name, open(), find?() }. A new one is a file in apps/ and a word here. */
-const APPS = [youtube, today, games, arcade, steam, miis, freeTv, ...services, ...linked];
+const APPS = [youtube, today, games, library, arcade, steam, miis, freeTv, ...services, ...linked];
 const shown = a => a.extra ? S.settings.extra.includes(a.id) : !S.settings.hidden.includes(a.id);
 
 const says = h('small');
@@ -31,7 +34,7 @@ const recent = h('section.recent'), again = h('section.recent'), tiles = h('div.
 let drawn = '', page = 0, all = [], played = [], at = '';
 const PER = 12;
 /** Counts what gets opened, so that the most used is first. */
-const use = a => { S.used[a.key || a.id] = used(S.used[a.key || a.id], Date.now()); save(); a.open(); };
+const use = a => guard([a.key || a.id, ...(a.id === 'played' ? ['games'] : [])], () => { S.used[a.key || a.id] = used(S.used[a.key || a.id], Date.now()); save(); a.open(); });
 /** Everything for the home page: what isn't hidden, your websites, and the games you play. Most used first, or in your own order. */
 function collect() {
   const o = S.settings, t = Date.now(), l = [...APPS.filter(shown), ...sites(openSite)].map((a, i) => ({ ...a, key: a.key || a.id, i }));
@@ -49,10 +52,10 @@ const art = a => {
 function draw(force) {
   const o = S.settings; all = collect();
   const big = o.layout !== 'tiles', pages = big ? 1 : Math.max(1, Math.ceil(all.length / PER)); page = Math.min(page, pages - 1);
-  const l = big ? all : all.slice(page * PER, page * PER + PER), is = JSON.stringify([big, page, pages, l.map(a => [a.key, o.names[a.key], o.tones[a.key]]), S.history[0]?.id]);
+  const l = big ? all : all.slice(page * PER, page * PER + PER), is = JSON.stringify([big, page, pages, l.map(a => [a.key, o.names[a.key], o.tones[a.key], !!o.lock && o.locked.includes(a.key)]), S.history[0]?.id]);
   if (is === drawn && !force) return;
   drawn = is; tiles.classList.toggle('even', !big);
-  tiles.replaceChildren(...l.map(a => { const e = pick(`button.tile.${a.id}`, () => { at = a.key; use(a); }, big ? '' : art(a), h('b', o.names[a.key] || a.name), a.id === 'today' && h('small.now', line())); e.key = a.key; e.app = a; if (o.tones[a.key]) e.style.setProperty('--tone', TONES[o.tones[a.key]][1]); if (!big && e.querySelector('.art')) e.classList.add('pictured'); return e; }));
+  tiles.replaceChildren(...l.map(a => { const e = pick(`button.tile.${a.id}`, () => { at = a.key; use(a); }, big ? '' : art(a), h('b', o.names[a.key] || a.name), o.lock && o.locked.includes(a.key) && h('i.lock', { title: 'Locked' }), a.id === 'today' && h('small.now', line())); e.key = a.key; e.app = a; if (o.tones[a.key]) e.style.setProperty('--tone', TONES[o.tones[a.key]][1]); if (!big && e.querySelector('.art')) e.classList.add('pictured'); return e; }));
   tiles.style.setProperty('--rows', big ? Math.max(2, Math.ceil((l.length + (o.hidden.includes('youtube') ? 0 : 3)) / 6)) : 3);
   dots.replaceChildren(...(pages > 1 ? Array.from({ length: pages }, (_, i) => h(i === page ? 'i.on' : 'i')) : []));
   showMe();
@@ -79,15 +82,15 @@ const hubScreen = {
   el: h('div.hub.scroll',
     tiles, dots,
     h('div.chips',
-      pick('button.chip', () => go(remote()), 'Remotes ', says), pick('button.chip', () => go(links()), 'Link apps'),
-      dark, pick('button.chip', () => go(prefs()), 'Settings'), fresh, pick('button.chip', () => go(power()), 'Turn off')),
+      pick('button.chip', () => go(remote()), 'Remotes ', says), pick('button.chip', () => guard(['settings'], () => go(links())), 'Link apps'),
+      dark, pick('button.chip', () => guard(['settings'], () => go(prefs())), 'Settings'), fresh, pick('button.chip', () => go(power()), 'Turn off')),
     recent, again),
   legend: () => [['a', 'Choose'], ['b', 'Options'], ['2', 'Search'], ...(all.length > PER && S.settings.layout === 'tiles' ? [['minus', 'Next page'], ['plus', 'Page before']] : [])],
   pad(b, again) {
     const tile = current()?.parentElement === tiles, paged = S.settings.layout === 'tiles';
     if (tile && paged && (b === 'left' || b === 'right')) { if (!move(b) && !again) turn(b === 'right' ? 1 : -1); return true; }
     if (paged && (b === 'plus' || b === 'minus')) { if (!again) turn(b === 'minus' ? 1 : -1); return true; }
-    if (b === 'b' && tile) { if (!again) { at = current().key; go(options(current().app, use)); } return true; }
+    if (b === 'b' && tile) { if (!again) { at = current().key; const a = current().app; guard(['settings'], () => go(options(a, use))); } return true; }
     if (b === 'home' && page) { page = 0; at = ''; draw(true); focus(tiles.firstChild, true); }
     return b === 'b' || b === 'home';
   },
@@ -96,7 +99,7 @@ const hubScreen = {
   remotes() { const r = pads().remotes[0], n = gamepads().length; says.textContent = r ? r.battery >= 0 ? `${r.battery}%` : 'connected' : n ? `${n} connected` : 'none yet'; },
   updates() { fresh.textContent = updateText() || (looking ? 'Checking…' : 'Check for updates'); fresh.classList.toggle('set', !!updateText()); },
   show() {
-    this.remotes(); this.updates(); draw(); this.life(); $('#hi').textContent = hello();
+    relock(); this.remotes(); this.updates(); draw(); this.life(); $('#hi').textContent = hello();
     const big = S.settings.layout !== 'tiles';
     hub.ask('recent-games').then(l => { played = l; if (!big && now() === hubScreen) { const on = current()?.key; draw(); if (on) { const e = [...tiles.children].find(x => x.key === on); if (e) focus(e, true); } } again.replaceChildren(...(big && l.length ? [h('h2', 'Play again'), h('div.grid', l.slice(0, 4).map(tile))] : [])); });
     dark.textContent = S.settings.dark ? 'Light mode' : 'Dark mode';
@@ -108,7 +111,7 @@ const prefs = () => settings({ menu: () => go(menu(APPS, shown)), help: () => go
 /** Everything the search can lead to, besides games */
 const places = () => [
   ...[...APPS, ...sites(openSite)].map(a => ({ name: S.settings.names[a.key || a.id] || a.name, kind: a.group || (a.id === 'site' ? 'Website' : 'App'), open: () => use(a) })), ...cabinets,
-  ...[['Settings', prefs], ['Look and sound: colours, background, weather', looks], ['Remotes and controllers', remote], ['Discord: who is online', discord], ['Link apps: Discord, Spotify, mail and more', links], ['Main menu and websites', () => menu(APPS, shown)], ['Backup', backup], ['Help', () => help(welcome)], ['What the buttons do', buttons], ['Turn off, restart, sleep', power]].map(([name, make]) => ({ name, kind: 'Settings', open: () => go(make()) }))];
+  ...[['Settings', prefs], ['Look and sound: colours, background, weather', looks], ['Remotes and controllers', remote], ['Discord: who is online', discord], ['Link apps: Discord, Spotify, mail and more', links], ['Main menu and websites', () => menu(APPS, shown)], ['Backup', backup], ['Help', () => help(welcome)], ['What the buttons do', buttons], ['Turn off, restart, sleep', power]].map(([name, make]) => ({ name, kind: 'Settings', open: () => /^(Settings|Link|Main|Look|Backup|Help$|Discord)/.test(name) ? guard(['settings'], () => go(make())) : go(make()) }))];
 shortcut({ 2: () => { if (now().bare) return; if (now() === hubScreen) go(find(places())); else youtube.find(); } });
 
 const first = await start();

@@ -1,7 +1,9 @@
+import { guard } from '../lock.js';
 import getGames, { addFromPc } from './getgames.js';
 import { h, pick, go, now, focus, busy, toast, current } from '../core.js';
 
-export async function play(g) { toast(`Starting ${g.name}. Hold HOME to come back`); const e = await hub.ask('play', g.key); if (e) toast(e); }
+export const play = g => guard([g.key, 'games'], () => run(g));
+async function run(g) { toast(`Starting ${g.name}. Hold HOME to come back`); const e = await hub.ask('play', g.key); if (e) toast(e); }
 export function tile(g) {
   const img = g.pic && h('img', { src: g.pic, alt: '', loading: 'lazy', onerror: () => img.remove() });
   const c = pick('button.card.game', () => play(g), h('div.pic', h('span', g.name), img), h('b', g.name), h('small', g.system || g.kind));
